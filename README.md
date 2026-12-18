@@ -4,11 +4,12 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
 
 ## Estrutura Principal
 
-- `src/api/` — Cliente HTTP tipado (`httpClient`), abstração de tokens (`tokenStore`) e funções de API (`healthApi`).
+- `src/api/` — Cliente HTTP tipado (`httpClient`) com renovação automática de JWT via refresh token, armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `healthApi`).
+- `src/auth/` — `AuthContext` gerenciando sessão persistida com `expo-secure-store` e logout automático em caso de sessão inválida.
 - `src/config/env.ts` — Variáveis de ambiente (`EXPO_PUBLIC_API_URL`).
-- `src/navigation/` — Navegação por abas (`Listas`, `Escanear`, `Histórico` e `Perfil`).
+- `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`) e abas protegidas (`Listas`, `Escanear`, `Histórico` e `Perfil`).
 - `src/providers/` — `QueryProvider` do TanStack Query.
-- `src/screens/` — Telas do app.
+- `src/screens/` — Telas do app (incluindo login, cadastro e edição de perfil/preferências).
 - `src/theme/tokens.ts` — Tokens visuais acessíveis (cores, espaçamentos, raios e tipografia).
 
 ## Como rodar localmente

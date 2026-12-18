@@ -1,5 +1,11 @@
 import { env } from '../config/env';
-import { getAccessToken, notifyUnauthorized } from './tokenStore';
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  notifyUnauthorized,
+  setTokens,
+} from './tokenStore';
 
 export interface FieldValidationError {
   field: string;
@@ -44,7 +50,14 @@ export interface RequestOptions extends Omit<RequestInit, 'body' | 'method'> {
   skipAuth?: boolean;
 }
 
+interface RefreshResponse {
+  accessToken: string;
+  refreshToken: string;
+}
+
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+let inFlightRefresh: Promise<boolean> | null = null;
 
 async function parseErrorResponse(response: Response): Promise<ApiError> {
   const contentType = response.headers.get('content-type') ?? '';
@@ -70,11 +83,62 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   });
 }
 
+async function performRefresh(): Promise<boolean> {
+  const currentRefreshToken = getRefreshToken();
+  if (!currentRefreshToken) {
+    return false;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${env.apiBaseUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refreshToken: currentRefreshToken }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      return false;
+    }
+
+    const data = (await response.json()) as RefreshResponse;
+    if (!data.accessToken || !data.refreshToken) {
+      return false;
+    }
+
+    await setTokens({
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function tryRefreshTokens(): Promise<boolean> {
+  if (!inFlightRefresh) {
+    inFlightRefresh = performRefresh().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
 async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
+  hasRetried = false
 ): Promise<T> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, skipAuth = false, headers: customHeaders, ...rest } = options;
 
@@ -109,7 +173,15 @@ async function request<T>(
     });
 
     if (response.status === 401 && !skipAuth) {
+      if (!hasRetried) {
+        const refreshed = await tryRefreshTokens();
+        if (refreshed) {
+          return request<T>(method, path, body, options, true);
+        }
+      }
+      await clearTokens();
       await notifyUnauthorized();
+      throw await parseErrorResponse(response);
     }
 
     if (!response.ok) {
