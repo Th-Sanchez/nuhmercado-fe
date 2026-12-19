@@ -57,8 +57,8 @@ function getPreferenceBadge(item: ShoppingListItem): {
   }
 }
 
-export function ShoppingListDetailScreen({ route }: Props) {
-  const { listId } = route.params;
+export function ShoppingListDetailScreen({ route, navigation }: Props) {
+  const { listId, listName } = route.params;
   const queryClient = useQueryClient();
   const [modalVisible, setModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,6 +248,26 @@ export function ShoppingListDetailScreen({ route }: Props) {
           </View>
         ) : null}
 
+        {remainingCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Onde comprar mais barato"
+            style={({ pressed }) => [styles.optimizeBanner, pressed && styles.pressed]}
+            onPress={() => navigation.navigate('OptimizeList', { listId, listName })}
+          >
+            <View style={styles.optimizeIconCircle}>
+              <Ionicons name="compass-outline" size={24} color={colors.surface} />
+            </View>
+            <View style={styles.optimizeTextGroup}>
+              <Text style={styles.optimizeTitle}>Onde comprar mais barato?</Text>
+              <Text style={styles.optimizeSubtitle}>
+                Compare mercados de SCS com distância e marcas
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+          </Pressable>
+        ) : null}
+
         <View style={styles.actionRow}>
           <View style={styles.searchShell}>
             <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
@@ -396,6 +416,41 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
+  },
+  optimizeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 4,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryMuted,
+    borderWidth: 1.5,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    minHeight: 68,
+    ...shadows.card,
+  },
+  optimizeIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optimizeTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  optimizeTitle: {
+    color: colors.primaryDark,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.bodyLarge,
+  },
+  optimizeSubtitle: {
+    color: colors.primary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
   },
   actionRow: {
     flexDirection: 'row',
