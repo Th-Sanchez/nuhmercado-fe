@@ -3,6 +3,11 @@ export type AuthStackParamList = {
   Register: undefined;
 };
 
+export type ListsStackParamList = {
+  ListsHome: undefined;
+  ListDetail: { listId: string; listName: string };
+};
+
 export type RootTabParamList = {
   Lists: undefined;
   Scan: undefined;

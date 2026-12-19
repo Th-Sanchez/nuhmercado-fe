@@ -2,10 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { ComponentProps } from 'react';
 import { HistoryScreen } from '../screens/HistoryScreen';
-import { ListsScreen } from '../screens/ListsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ScanScreen } from '../screens/ScanScreen';
 import { colors, typography } from '../theme/tokens';
+import { ListsStackNavigator } from './ListsStackNavigator';
 import type { RootTabParamList } from './types';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
@@ -49,7 +49,11 @@ export function RootNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Lists" component={ListsScreen} options={{ title: 'Listas' }} />
+      <Tab.Screen
+        name="Lists"
+        component={ListsStackNavigator}
+        options={{ title: 'Listas', headerShown: false }}
+      />
       <Tab.Screen name="Scan" component={ScanScreen} options={{ title: 'Escanear' }} />
       <Tab.Screen name="History" component={HistoryScreen} options={{ title: 'Histórico' }} />
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Perfil' }} />
