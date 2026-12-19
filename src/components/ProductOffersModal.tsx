@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -7,10 +8,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import type { BaseUnit } from '../api/catalogApi';
 import { ApiError } from '../api/httpClient';
+import { createPriceAlert } from '../api/insightsApi';
 import {
   fetchProductOffers,
   type PriceFreshness,
@@ -85,14 +88,76 @@ export function ProductOffersModal({
   productName,
   onClose,
 }: ProductOffersModalProps) {
+  const queryClient = useQueryClient();
+  const [alertFormOpen, setAlertFormOpen] = useState(false);
+  const [targetPriceInput, setTargetPriceInput] = useState('');
+  const [alertFeedback, setAlertFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setAlertFormOpen(false);
+      setTargetPriceInput('');
+      setAlertFeedback(null);
+    }
+  }, [visible]);
+
   const offersQuery = useQuery({
     queryKey: ['product-offers', canonicalProductId],
     queryFn: () => fetchProductOffers(canonicalProductId as string),
     enabled: visible && Boolean(canonicalProductId),
   });
 
+  const alertMutation = useMutation({
+    mutationFn: createPriceAlert,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['price-alerts'] });
+      setAlertFormOpen(false);
+      setAlertFeedback({
+        type: 'success',
+        text: 'Alerta salvo! Avisaremos no Histórico quando atingir esse preço.',
+      });
+    },
+    onError: (error) => {
+      setAlertFeedback({
+        type: 'error',
+        text:
+          error instanceof ApiError
+            ? error.fieldErrors[0]?.message ?? error.message
+            : 'Não foi possível criar o alerta.',
+      });
+    },
+  });
+
   const data = offersQuery.data;
   const unitLabel = data ? UNIT_LABELS[data.baseUnit] ?? data.baseUnit.toLowerCase() : 'un';
+
+  function openAlertForm() {
+    setAlertFeedback(null);
+    if (data?.lowestNormalizedPrice !== null && data?.lowestNormalizedPrice !== undefined) {
+      const suggested = Math.max(0.01, Math.round(data.lowestNormalizedPrice * 0.9 * 100) / 100);
+      setTargetPriceInput(suggested.toFixed(2).replace('.', ','));
+    }
+    setAlertFormOpen(true);
+  }
+
+  function handleSaveAlert() {
+    if (!canonicalProductId) {
+      return;
+    }
+    const parsed = Number(targetPriceInput.trim().replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setAlertFeedback({ type: 'error', text: 'Informe um preço-alvo maior que zero.' });
+      return;
+    }
+    setAlertFeedback(null);
+    alertMutation.mutate({
+      canonicalProductId,
+      targetNormalizedPrice: Math.round(parsed * 100) / 100,
+    });
+  }
 
   return (
     <Modal
@@ -160,6 +225,68 @@ export function ProductOffersModal({
                       {data.offersCount} {data.offersCount === 1 ? 'oferta' : 'ofertas'}
                     </Text>
                   </View>
+                </View>
+              ) : null}
+
+              {!alertFormOpen ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.alertToggleButton}
+                  onPress={openAlertForm}
+                >
+                  <Ionicons name="notifications-outline" size={18} color={colors.tertiary} />
+                  <Text style={styles.alertToggleText}>Avise-me se baixar</Text>
+                </Pressable>
+              ) : (
+                <View style={styles.alertFormCard}>
+                  <Text style={styles.alertFormTitle}>
+                    Preço-alvo por {unitLabel} (R$)
+                  </Text>
+                  <View style={styles.alertFormRow}>
+                    <TextInput
+                      style={styles.alertInput}
+                      value={targetPriceInput}
+                      onChangeText={setTargetPriceInput}
+                      keyboardType="decimal-pad"
+                      placeholder="Ex.: 4,50"
+                      placeholderTextColor={colors.textMuted}
+                      editable={!alertMutation.isPending}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={alertMutation.isPending}
+                      style={styles.alertSaveBtn}
+                      onPress={handleSaveAlert}
+                    >
+                      {alertMutation.isPending ? (
+                        <ActivityIndicator size="small" color={colors.surface} />
+                      ) : (
+                        <Text style={styles.alertSaveText}>Salvar alerta</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
+              {alertFeedback ? (
+                <View
+                  style={[
+                    styles.alertFeedbackBox,
+                    alertFeedback.type === 'success'
+                      ? styles.alertFeedbackSuccess
+                      : styles.alertFeedbackError,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.alertFeedbackText,
+                      alertFeedback.type === 'success'
+                        ? { color: colors.primaryDark }
+                        : { color: colors.error },
+                    ]}
+                  >
+                    {alertFeedback.text}
+                  </Text>
                 </View>
               ) : null}
 
@@ -358,6 +485,76 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontFamily: fonts.bold,
     fontSize: typography.micro,
+  },
+  alertToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.tertiarySoft,
+  },
+  alertToggleText: {
+    color: colors.tertiary,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  alertFormCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm + 4,
+    gap: spacing.xs + 2,
+  },
+  alertFormTitle: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  alertFormRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  alertInput: {
+    flex: 1,
+    backgroundColor: colors.background,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+    color: colors.text,
+  },
+  alertSaveBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertSaveText: {
+    color: colors.surface,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  alertFeedbackBox: {
+    borderRadius: radius.sm,
+    padding: spacing.sm + 2,
+  },
+  alertFeedbackSuccess: {
+    backgroundColor: colors.primarySoft,
+  },
+  alertFeedbackError: {
+    backgroundColor: colors.errorBackground,
+  },
+  alertFeedbackText: {
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption,
   },
   offerCard: {
     backgroundColor: colors.surface,

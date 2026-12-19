@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import type { EanLookupResponse } from '../api/catalogApi';
 import { ApiError } from '../api/httpClient';
+import { fetchReplenishmentSuggestions } from '../api/insightsApi';
 import {
   addShoppingListItem,
   type AddShoppingListItemPayload,
@@ -74,6 +75,11 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
   const detailQuery = useQuery({
     queryKey: detailQueryKey,
     queryFn: () => fetchShoppingListDetail(listId),
+  });
+
+  const replenishmentQuery = useQuery({
+    queryKey: ['replenishment-suggestions'],
+    queryFn: () => fetchReplenishmentSuggestions(6),
   });
 
   const addMutation = useMutation({
@@ -165,6 +171,17 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
 
   const pendingItems = filteredItems.filter((item) => item.status === 'PENDING');
   const boughtItems = filteredItems.filter((item) => item.status === 'BOUGHT');
+  const pendingCanonicalIds = useMemo(
+    () => new Set(items.filter((i) => i.status === 'PENDING').map((i) => i.canonicalProductId)),
+    [items]
+  );
+  const availableSuggestions = useMemo(
+    () =>
+      (replenishmentQuery.data ?? []).filter(
+        (suggestion) => !pendingCanonicalIds.has(suggestion.canonicalProductId)
+      ),
+    [replenishmentQuery.data, pendingCanonicalIds]
+  );
 
   function renderItemCard(item: ShoppingListItem) {
     const isBought = item.status === 'BOUGHT';
@@ -273,6 +290,53 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.primary} />
           </Pressable>
+        ) : null}
+
+        {availableSuggestions.length > 0 ? (
+          <View style={styles.replenishSection}>
+            <View style={styles.replenishHeader}>
+              <Ionicons name="refresh-circle-outline" size={18} color={colors.tertiary} />
+              <Text style={styles.replenishTitle}>Hora de repor?</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.replenishScroll}
+            >
+              {availableSuggestions.map((suggestion) => (
+                <Pressable
+                  key={suggestion.canonicalProductId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Adicionar ${suggestion.canonicalProductName} na lista`}
+                  style={({ pressed }) => [
+                    styles.replenishChip,
+                    suggestion.dueNow && styles.replenishChipDue,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() =>
+                    addMutation.mutate({
+                      canonicalProductId: suggestion.canonicalProductId,
+                      desiredQuantity: suggestion.suggestedQuantity,
+                      desiredUnit: suggestion.suggestedUnit,
+                      preferenceMode: 'CHEAPEST',
+                    })
+                  }
+                >
+                  <View style={styles.replenishChipText}>
+                    <Text style={styles.replenishName} numberOfLines={1}>
+                      {suggestion.canonicalProductName}
+                    </Text>
+                    <Text style={styles.replenishMeta}>
+                      A cada ~{suggestion.averageIntervalDays}d • há {suggestion.daysSinceLastPurchase}d
+                    </Text>
+                  </View>
+                  <View style={styles.replenishAddCircle}>
+                    <Ionicons name="add" size={16} color={colors.surface} />
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
 
         <View style={styles.actionRow}>
@@ -486,6 +550,63 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fonts.medium,
     fontSize: typography.caption,
+  },
+  replenishSection: {
+    gap: spacing.xs + 2,
+  },
+  replenishHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  replenishTitle: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  replenishScroll: {
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  replenishChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm + 4,
+    minHeight: 54,
+    ...shadows.card,
+  },
+  replenishChipDue: {
+    backgroundColor: colors.tertiarySoft,
+    borderColor: colors.primaryMuted,
+  },
+  replenishChipText: {
+    gap: 1,
+    maxWidth: 180,
+  },
+  replenishName: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  replenishMeta: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: 11,
+  },
+  replenishAddCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionRow: {
     flexDirection: 'row',

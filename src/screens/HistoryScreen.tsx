@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +23,7 @@ import {
   type ProductPriceVariation,
   type ReceiptSummary,
 } from '../api/historyApi';
+import { deletePriceAlert, fetchPriceAlerts } from '../api/insightsApi';
 import { BrandMark } from '../components/BrandMark';
 import { ProductOffersModal } from '../components/ProductOffersModal';
 import type { RootTabParamList } from '../navigation/types';
@@ -114,6 +115,7 @@ function getVariationBadge(item: ProductPriceVariation): {
 
 export function HistoryScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>();
   const initialDate = useMemo(() => new Date(), []);
   const [selectedPeriod, setSelectedPeriod] = useState({
@@ -147,6 +149,18 @@ export function HistoryScreen() {
     queryFn: () => fetchPriceVariations(20),
   });
 
+  const triggeredAlertsQuery = useQuery({
+    queryKey: ['price-alerts', 'triggered'],
+    queryFn: () => fetchPriceAlerts(true),
+  });
+
+  const dismissAlertMutation = useMutation({
+    mutationFn: deletePriceAlert,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['price-alerts'] });
+    },
+  });
+
   const receiptDetailQuery = useQuery({
     queryKey: ['history', 'receipt-detail', selectedReceiptId],
     queryFn: () => fetchReceiptDetail(selectedReceiptId as string),
@@ -158,8 +172,13 @@ export function HistoryScreen() {
   const hasError = summaryQuery.isError || receiptsQuery.isError || variationsQuery.isError;
 
   const handleRefresh = useCallback(() => {
-    void Promise.all([summaryQuery.refetch(), receiptsQuery.refetch(), variationsQuery.refetch()]);
-  }, [summaryQuery, receiptsQuery, variationsQuery]);
+    void Promise.all([
+      summaryQuery.refetch(),
+      receiptsQuery.refetch(),
+      variationsQuery.refetch(),
+      triggeredAlertsQuery.refetch(),
+    ]);
+  }, [summaryQuery, receiptsQuery, variationsQuery, triggeredAlertsQuery]);
 
   const handlePreviousMonth = () => {
     setSelectedPeriod((prev) =>
@@ -177,6 +196,7 @@ export function HistoryScreen() {
   const summary = summaryQuery.data;
   const receipts = receiptsQuery.data?.content ?? [];
   const variations = variationsQuery.data ?? [];
+  const triggeredAlerts = triggeredAlertsQuery.data ?? [];
   const isMonthEmpty = !isLoading && !hasError && receipts.length === 0;
 
   return (
@@ -258,6 +278,51 @@ export function HistoryScreen() {
                 </View>
               </View>
             </View>
+
+            {triggeredAlerts.length > 0 ? (
+              <View style={styles.alertsCard}>
+                <View style={styles.alertsHeader}>
+                  <Ionicons name="notifications" size={18} color={colors.secondaryDark} />
+                  <Text style={styles.alertsTitle}>
+                    Alertas de preço atingidos ({triggeredAlerts.length})
+                  </Text>
+                </View>
+                {triggeredAlerts.map((alert) => {
+                  const unitLabel = UNIT_LABELS[alert.baseUnit] ?? alert.baseUnit.toLowerCase();
+                  return (
+                    <View key={alert.id} style={styles.alertItemRow}>
+                      <Pressable
+                        style={styles.alertItemMain}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          setSelectedProductForOffers({
+                            id: alert.canonicalProductId,
+                            name: alert.canonicalProductName,
+                          })
+                        }
+                      >
+                        <Text style={styles.alertItemName} numberOfLines={1}>
+                          {alert.canonicalProductName}
+                        </Text>
+                        <Text style={styles.alertItemMeta} numberOfLines={1}>
+                          {formatCurrency(alert.currentBestNormalizedPrice)}/{unitLabel} em{' '}
+                          {alert.currentBestStoreName ?? 'mercado'} (alvo{' '}
+                          {formatCurrency(alert.targetNormalizedPrice)})
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Remover alerta"
+                        hitSlop={8}
+                        onPress={() => dismissAlertMutation.mutate(alert.id)}
+                      >
+                        <Ionicons name="close-circle-outline" size={20} color={colors.textMuted} />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {summary && summary.byStore.length > 0 ? (
               <View style={styles.card}>
@@ -628,6 +693,47 @@ const styles = StyleSheet.create({
   heroPillText: {
     color: colors.surface,
     fontFamily: fonts.bold,
+    fontSize: typography.caption,
+  },
+  alertsCard: {
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondaryBorder,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  alertsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  alertsTitle: {
+    color: colors.secondaryDark,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.body,
+  },
+  alertItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.sm,
+  },
+  alertItemMain: {
+    flex: 1,
+    gap: 2,
+  },
+  alertItemName: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  alertItemMeta: {
+    color: colors.primaryDark,
+    fontFamily: fonts.semiBold,
     fontSize: typography.caption,
   },
   card: {
