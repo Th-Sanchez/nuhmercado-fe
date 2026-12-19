@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import * as Location from 'expo-location';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,7 +17,12 @@ import {
   optimizeShoppingList,
   type StoreOptimizationOption,
 } from '../api/pricingApi';
+import { useAuth } from '../auth/AuthContext';
 import { StoreBasketDetailModal } from '../components/StoreBasketDetailModal';
+import {
+  findMatchingNeighborhood,
+  roundCoordinate,
+} from '../constants/scsNeighborhoods';
 import type { ListsStackParamList } from '../navigation/types';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
@@ -52,12 +58,62 @@ function formatCoverageLabel(store: StoreOptimizationOption): string {
 
 export function OptimizeListScreen({ route }: Props) {
   const { listId, listName } = route.params;
+  const { user } = useAuth();
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const [originMode, setOriginMode] = useState<'saved' | 'gps'>('saved');
+  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  const savedNeighborhood = findMatchingNeighborhood(
+    user?.defaultLatitude,
+    user?.defaultLongitude
+  );
+
+  const activeParams =
+    originMode === 'gps' && gpsCoords
+      ? { lat: gpsCoords.lat, lng: gpsCoords.lng }
+      : undefined;
+
+  const originKey =
+    originMode === 'gps' && gpsCoords
+      ? `gps:${gpsCoords.lat.toFixed(4)}:${gpsCoords.lng.toFixed(4)}`
+      : `saved:${user?.defaultLatitude ?? 'none'}:${user?.defaultLongitude ?? 'none'}`;
 
   const optimizeQuery = useQuery({
-    queryKey: ['optimize-list', listId, 'saved'],
-    queryFn: () => optimizeShoppingList(listId),
+    queryKey: ['optimize-list', listId, originKey],
+    queryFn: () => optimizeShoppingList(listId, activeParams),
   });
+
+  async function handleSelectGps() {
+    setGpsError(null);
+    setIsLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setGpsError(
+          'Permissão de GPS negada. Usando seu endereço salvo como ponto de partida.'
+        );
+        setOriginMode('saved');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setGpsCoords({
+        lat: roundCoordinate(position.coords.latitude),
+        lng: roundCoordinate(position.coords.longitude),
+      });
+      setOriginMode('gps');
+    } catch {
+      setGpsError(
+        'Não foi possível obter sua localização agora. Mantendo seu endereço salvo.'
+      );
+      setOriginMode('saved');
+    } finally {
+      setIsLocating(false);
+    }
+  }
 
   const data = optimizeQuery.data;
   const bestStore = data?.bestStore ?? null;
@@ -111,11 +167,81 @@ export function OptimizeListScreen({ route }: Props) {
           ) : null}
         </View>
 
+        <View style={styles.originToggleRow}>
+          <Pressable
+            accessibilityRole="button"
+            style={[
+              styles.originPill,
+              originMode === 'saved' && styles.originPillActive,
+            ]}
+            onPress={() => {
+              setGpsError(null);
+              setOriginMode('saved');
+            }}
+          >
+            <Ionicons
+              name="home-outline"
+              size={16}
+              color={originMode === 'saved' ? colors.surface : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.originPillText,
+                originMode === 'saved' && styles.originPillTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {savedNeighborhood ? savedNeighborhood.name : 'Endereço salvo'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={isLocating}
+            style={[
+              styles.originPill,
+              originMode === 'gps' && styles.originPillActive,
+            ]}
+            onPress={() => {
+              void handleSelectGps();
+            }}
+          >
+            {isLocating ? (
+              <ActivityIndicator
+                size="small"
+                color={originMode === 'gps' ? colors.surface : colors.primary}
+              />
+            ) : (
+              <Ionicons
+                name="locate-outline"
+                size={16}
+                color={originMode === 'gps' ? colors.surface : colors.textSecondary}
+              />
+            )}
+            <Text
+              style={[
+                styles.originPillText,
+                originMode === 'gps' && styles.originPillTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {isLocating ? 'Localizando...' : 'Usar GPS agora'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {gpsError ? (
+          <View style={styles.gpsWarningBanner}>
+            <Ionicons name="alert-circle-outline" size={18} color={colors.secondaryDark} />
+            <Text style={styles.gpsWarningText}>{gpsError}</Text>
+          </View>
+        ) : null}
+
         {data && !hasOrigin ? (
           <View style={styles.infoBanner}>
             <Ionicons name="location-outline" size={20} color={colors.tertiary} />
             <Text style={styles.infoBannerText}>
-              Configure seu bairro ou localização no Perfil para incluir a distância e o custo de deslocamento.
+              Configure seu bairro no Perfil ou toque em "Usar GPS agora" para incluir a distância até os mercados.
             </Text>
           </View>
         ) : null}
@@ -404,6 +530,52 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontFamily: fonts.medium,
     fontSize: typography.caption,
+  },
+  originToggleRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  originPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: spacing.sm + 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+  },
+  originPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  originPillText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  originPillTextActive: {
+    color: colors.surface,
+  },
+  gpsWarningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondaryBorder,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm + 4,
+  },
+  gpsWarningText: {
+    flex: 1,
+    color: colors.secondaryDark,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption,
+    lineHeight: 19,
   },
   infoBanner: {
     flexDirection: 'row',

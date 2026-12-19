@@ -37,6 +37,12 @@
           "photosPermission": "O NuhMercado acessa suas fotos para importar imagens de notinhas fiscais."
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O NuhMercado usa sua localização para calcular a distância até os mercados de São Caetano do Sul."
+        }
+      ],
       "expo-font"
     ]
   }

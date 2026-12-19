@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +20,11 @@ import { updateMyProfile } from '../api/userApi';
 import { useAuth } from '../auth/AuthContext';
 import { BrandMark } from '../components/BrandMark';
 import { env } from '../config/env';
+import {
+  findMatchingNeighborhood,
+  roundCoordinate,
+  SCS_NEIGHBORHOODS,
+} from '../constants/scsNeighborhoods';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 const RADIUS_PRESETS = [3, 5, 10] as const;
@@ -63,6 +69,17 @@ export function ProfileScreen() {
   const [timePenaltyPerMin, setTimePenaltyPerMin] = useState(formatDecimal(user?.timePenaltyPerMin));
   const [maxRadiusKm, setMaxRadiusKm] = useState(formatDecimal(user?.maxRadiusKm));
   const [minSplitSavings, setMinSplitSavings] = useState(formatDecimal(user?.minSplitSavings));
+  const [defaultLatitude, setDefaultLatitude] = useState<number | null>(
+    user?.defaultLatitude ?? null
+  );
+  const [defaultLongitude, setDefaultLongitude] = useState<number | null>(
+    user?.defaultLongitude ?? null
+  );
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationFeedback, setLocationFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [formFeedback, setFormFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -74,6 +91,8 @@ export function ProfileScreen() {
     setTimePenaltyPerMin(formatDecimal(user.timePenaltyPerMin));
     setMaxRadiusKm(formatDecimal(user.maxRadiusKm));
     setMinSplitSavings(formatDecimal(user.minSplitSavings));
+    setDefaultLatitude(user.defaultLatitude ?? null);
+    setDefaultLongitude(user.defaultLongitude ?? null);
   }, [user]);
 
   const updateMutation = useMutation({
@@ -81,6 +100,7 @@ export function ProfileScreen() {
     onSuccess: (updatedUser) => {
       setUser(updatedUser);
       queryClient.setQueryData(['my-profile'], updatedUser);
+      void queryClient.invalidateQueries({ queryKey: ['optimize-list'] });
       setFormFeedback({ type: 'success', text: 'Preferências salvas com sucesso!' });
     },
     onError: (error) => {
@@ -100,6 +120,39 @@ export function ProfileScreen() {
 
   const isHealthy = healthQuery.data?.status === 'UP';
   const currentRadiusNum = parseDecimalInput(maxRadiusKm);
+  const activeNeighborhood = findMatchingNeighborhood(defaultLatitude, defaultLongitude);
+  const hasSavedCoordinates = defaultLatitude !== null && defaultLongitude !== null;
+
+  async function handleUseGpsLocation() {
+    setLocationFeedback(null);
+    setIsLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setLocationFeedback({
+          type: 'error',
+          text: 'Permissão de localização negada. Escolha um bairro de São Caetano do Sul acima.',
+        });
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setDefaultLatitude(roundCoordinate(position.coords.latitude));
+      setDefaultLongitude(roundCoordinate(position.coords.longitude));
+      setLocationFeedback({
+        type: 'success',
+        text: 'Localização atual capturada! Toque em "Salvar preferências" para confirmar.',
+      });
+    } catch {
+      setLocationFeedback({
+        type: 'error',
+        text: 'Não foi possível obter sua localização agora. Você pode escolher um bairro acima.',
+      });
+    } finally {
+      setIsLocating(false);
+    }
+  }
 
   function handleSave() {
     const trimmedName = name.trim();
@@ -136,6 +189,9 @@ export function ProfileScreen() {
       timePenaltyPerMin: parsedTimePenalty,
       maxRadiusKm: parsedMaxRadius,
       minSplitSavings: parsedMinSplit,
+      ...(defaultLatitude !== null && defaultLongitude !== null
+        ? { defaultLatitude, defaultLongitude }
+        : {}),
     });
   }
 
@@ -170,7 +226,13 @@ export function ProfileScreen() {
             </Text>
             <View style={styles.locationChip}>
               <Ionicons name="location-outline" size={14} color={colors.primary} />
-              <Text style={styles.locationChipText}>São Caetano do Sul, SP</Text>
+              <Text style={styles.locationChipText}>
+                {activeNeighborhood
+                  ? `${activeNeighborhood.name} • São Caetano do Sul, SP`
+                  : hasSavedCoordinates
+                    ? 'GPS salvo • São Caetano do Sul, SP'
+                    : 'São Caetano do Sul, SP'}
+              </Text>
             </View>
           </View>
         </View>
@@ -187,6 +249,82 @@ export function ProfileScreen() {
               placeholderTextColor={colors.textMuted}
               editable={!updateMutation.isPending}
             />
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Ponto de partida (São Caetano do Sul)</Text>
+            <Text style={styles.helperText}>
+              Usado para calcular a distância até cada mercado
+            </Text>
+            <View style={styles.neighborhoodGrid}>
+              {SCS_NEIGHBORHOODS.map((neighborhood) => {
+                const active = activeNeighborhood?.id === neighborhood.id;
+                return (
+                  <Pressable
+                    key={neighborhood.id}
+                    accessibilityRole="button"
+                    style={[styles.neighborhoodChip, active && styles.presetChipActive]}
+                    onPress={() => {
+                      setDefaultLatitude(neighborhood.latitude);
+                      setDefaultLongitude(neighborhood.longitude);
+                      setLocationFeedback({
+                        type: 'success',
+                        text: `Bairro ${neighborhood.name} selecionado. Toque em "Salvar preferências".`,
+                      });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.neighborhoodChipText,
+                        active && styles.presetChipTextActive,
+                      ]}
+                    >
+                      {neighborhood.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={isLocating || updateMutation.isPending}
+              style={({ pressed }) => [
+                styles.gpsButton,
+                (pressed || isLocating) && styles.buttonPressed,
+              ]}
+              onPress={() => {
+                void handleUseGpsLocation();
+              }}
+            >
+              {isLocating ? (
+                <ActivityIndicator size="small" color={colors.tertiary} />
+              ) : (
+                <Ionicons name="locate-outline" size={18} color={colors.tertiary} />
+              )}
+              <Text style={styles.gpsButtonText}>
+                {isLocating ? 'Obtendo localização...' : 'Usar minha localização (GPS)'}
+              </Text>
+            </Pressable>
+
+            {locationFeedback ? (
+              <Text
+                style={[
+                  styles.helperText,
+                  locationFeedback.type === 'error' ? styles.errorText : styles.successText,
+                ]}
+              >
+                {locationFeedback.text}
+              </Text>
+            ) : hasSavedCoordinates ? (
+              <Text style={styles.caption}>
+                {activeNeighborhood
+                  ? `Origem atual: ${activeNeighborhood.name} (SCS)`
+                  : `Origem GPS: ${defaultLatitude?.toFixed(4)}, ${defaultLongitude?.toFixed(4)}`}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.divider} />
@@ -532,6 +670,43 @@ const styles = StyleSheet.create({
   },
   presetChipTextActive: {
     color: colors.primary,
+  },
+  neighborhoodGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 4,
+    marginTop: 4,
+  },
+  neighborhoodChip: {
+    minHeight: 42,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.background,
+    borderColor: colors.borderStrong,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  neighborhoodChipText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  gpsButton: {
+    marginTop: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.tertiarySoft,
+    borderRadius: radius.md,
+    minHeight: 46,
+    paddingHorizontal: spacing.md,
+  },
+  gpsButtonText: {
+    color: colors.tertiary,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
   },
   input: {
     backgroundColor: colors.background,
