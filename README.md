@@ -4,13 +4,13 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
 
 ## Estrutura Principal
 
-- `src/api/` — Cliente HTTP tipado (`httpClient`) com renovação automática de JWT via refresh token, armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `catalogApi`, `shoppingListApi`, `healthApi`).
+- `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `healthApi`).
 - `src/auth/` — `AuthContext` gerenciando sessão persistida com `expo-secure-store` e logout automático em caso de sessão inválida.
-- `src/components/` — Componentes reutilizáveis (ex.: `AddListItemModal` com busca fuzzy e seleção de marca vs. mais barato).
+- `src/components/` — Componentes reutilizáveis (`AddListItemModal`, `ReceiptReviewView`).
 - `src/config/env.ts` — Variáveis de ambiente (`EXPO_PUBLIC_API_URL`).
 - `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`), stack de listas (`ListsHome`, `ListDetail`) e abas protegidas (`Listas`, `Escanear`, `Histórico` e `Perfil`).
 - `src/providers/` — `QueryProvider` do TanStack Query.
-- `src/screens/` — Telas do app (login, cadastro, listas de compras com *optimistic updates* e perfil/preferências).
+- `src/screens/` — Telas do app (login, cadastro, listas de compras com *optimistic updates*, captura/revisão de notinhas com desfazer baixa automática e perfil/preferências).
 - `src/theme/tokens.ts` — Tokens visuais acessíveis (cores, espaçamentos, raios e tipografia).
 
 ## Como rodar localmente

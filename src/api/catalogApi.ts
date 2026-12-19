@@ -58,3 +58,12 @@ export function getCatalogProductDetail(id: string): Promise<CanonicalProductDet
 export function createCatalogProduct(payload: CreateCanonicalProductPayload): Promise<CanonicalProduct> {
   return httpClient.post<CanonicalProduct>('/api/v1/catalog/products', payload);
 }
+
+export function searchCatalogVariants(query?: string, limit = 20): Promise<ProductVariant[]> {
+  const params = new URLSearchParams();
+  if (query && query.trim().length > 0) {
+    params.set('q', query.trim());
+  }
+  params.set('limit', String(limit));
+  return httpClient.get<ProductVariant[]>(`/api/v1/catalog/variants?${params.toString()}`);
+}
