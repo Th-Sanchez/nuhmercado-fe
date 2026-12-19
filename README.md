@@ -4,14 +4,19 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
 
 ## Estrutura Principal
 
-- `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `historyApi`, `pricingApi`, `healthApi`).
+- `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `historyApi`, `pricingApi`, `flyerApi`, `insightsApi`, `healthApi`).
 - `src/auth/` — `AuthContext` gerenciando sessão persistida com `expo-secure-store` e logout automático em caso de sessão inválida.
-- `src/components/` — Componentes reutilizáveis (`BrandMark`, `AddListItemModal`, `ReceiptReviewView`, `StoreBasketDetailModal`, `ProductOffersModal`).
+- `src/components/` — Componentes reutilizáveis (`BrandMark`, `AddListItemModal`, `ReceiptReviewView`, `FlyerReviewView`, `StoreBasketDetailModal`, `SplitPlanDetailModal`, `ProductOffersModal`, `BarcodeScannerModal`, `QuickVariantRegisterModal`).
 - `src/config/env.ts` — Variáveis de ambiente (`EXPO_PUBLIC_API_URL`).
 - `src/constants/` — Presets geográficos de São Caetano do Sul (`scsNeighborhoods.ts`: Centro, Santa Paula, Barcelona, Santo Antônio, Fundação e Olímpico).
 - `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`), stack de listas (`ListsHome`, `ListDetail`, `OptimizeList`) e abas protegidas com tab bar customizada em pílula (`Listas`, `Escanear`, `Histórico` e `Perfil`).
 - `src/providers/` — `QueryProvider` do TanStack Query.
-- `src/screens/` — Telas do app com o Design System **NuhMercado Fresh Market**: login, cadastro, listas de compras com *optimistic updates* e busca rápida, otimizador **Onde comprar?** (`OptimizeListScreen` com ranking de melhor mercado único, toggle de endereço salvo/GPS via `expo-location`, detalhamento item-a-item com frescor e preço manual rápido), captura/revisão de notinhas com desfazer baixa automática, histórico de gastos com resumo mensal, variação de preços e comparador rápido por produto (`ProductOffersModal`), e perfil/preferências com bairros de SCS e GPS opcional.
+- `src/screens/` — Telas do app com o Design System **NuhMercado Fresh Market**:
+  - **Listas & Despensa:** *optimistic updates*, busca rápida, chips *"Hora de repor?"* e scanner de código de barras EAN (`BarcodeScannerModal`) com cadastro rápido pré-preenchido via Open Food Facts (`QuickVariantRegisterModal`).
+  - **Otimizador ("Onde comprar?"):** ranking de melhor mercado único + comparativo **"1 Mercado vs. 2 Mercados"** (`SplitPlanDetailModal`), toggle de endereço salvo/GPS (`expo-location`), detalhamento item-a-item com frescor e preço manual rápido.
+  - **Escanear:** seletor **"Notinha fiscal"** (com desfazer baixa automática) e **"Encarte de ofertas"** (`FlyerReviewView` para publicação em lote de promoções).
+  - **Histórico:** resumo mensal, variação de preços, alertas de preço-alvo atingidos e comparador rápido por produto (`ProductOffersModal`) com botão *"Avise-me se baixar"*.
+  - **Perfil:** preferências de custo/km, tempo/min, economia mínima (`minSplitSavings`), raio e bairros de SCS / GPS opcional.
 - `src/theme/tokens.ts` — Tokens visuais **NuhMercado Fresh Market** (paleta `#FAF8F5` / `#16794B` / `#E86F2C` / `#0F766E`, tipografia `Plus Jakarta Sans`, espaçamentos, raios e sombras).
 
 ## Como rodar localmente
