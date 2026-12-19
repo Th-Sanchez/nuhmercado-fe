@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +16,7 @@ import {
   optimizeShoppingList,
   type StoreOptimizationOption,
 } from '../api/pricingApi';
+import { StoreBasketDetailModal } from '../components/StoreBasketDetailModal';
 import type { ListsStackParamList } from '../navigation/types';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
@@ -50,6 +52,7 @@ function formatCoverageLabel(store: StoreOptimizationOption): string {
 
 export function OptimizeListScreen({ route }: Props) {
   const { listId, listName } = route.params;
+  const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
 
   const optimizeQuery = useQuery({
     queryKey: ['optimize-list', listId, 'saved'],
@@ -65,6 +68,17 @@ export function OptimizeListScreen({ route }: Props) {
     data?.originLatitude !== undefined &&
     data?.originLongitude !== null &&
     data?.originLongitude !== undefined;
+
+  const selectedStore = useMemo(() => {
+    if (!selectedStoreId || !data) {
+      return null;
+    }
+    return (
+      data.eligibleStores.find((s) => s.storeId === selectedStoreId) ??
+      data.insufficientCoverageStores.find((s) => s.storeId === selectedStoreId) ??
+      null
+    );
+  }, [data, selectedStoreId]);
 
   return (
     <View style={styles.container}>
@@ -143,7 +157,12 @@ export function OptimizeListScreen({ route }: Props) {
         ) : (
           <>
             {bestStore ? (
-              <View style={styles.heroCard}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Ver itens de ${bestStore.storeName}`}
+                style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}
+                onPress={() => setSelectedStoreId(bestStore.storeId)}
+              >
                 <View pointerEvents="none" style={styles.heroCircleLarge} />
                 <View pointerEvents="none" style={styles.heroCircleSmall} />
 
@@ -222,7 +241,12 @@ export function OptimizeListScreen({ route }: Props) {
                     />
                   </View>
                 </View>
-              </View>
+
+                <View style={styles.heroTapHint}>
+                  <Text style={styles.heroTapHintText}>Toque para ver item a item</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.surface} />
+                </View>
+              </Pressable>
             ) : (
               <View style={styles.emptyCard}>
                 <View style={styles.emptyIconCircle}>
@@ -243,7 +267,13 @@ export function OptimizeListScreen({ route }: Props) {
                   const diff = bestStore ? store.effectiveCost - bestStore.effectiveCost : 0;
                   const distanceLabel = formatDistance(store.distanceKm);
                   return (
-                    <View key={store.storeId} style={styles.storeCard}>
+                    <Pressable
+                      key={store.storeId}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ver itens de ${store.storeName}`}
+                      style={({ pressed }) => [styles.storeCard, pressed && styles.pressed]}
+                      onPress={() => setSelectedStoreId(store.storeId)}
+                    >
                       <View style={styles.storeCardTop}>
                         <View style={styles.rankBadge}>
                           <Text style={styles.rankBadgeText}>#{rank}</Text>
@@ -271,6 +301,7 @@ export function OptimizeListScreen({ route }: Props) {
                             <Text style={styles.storeDiff}>+{formatCurrency(diff)}</Text>
                           ) : null}
                         </View>
+                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                       </View>
 
                       <View style={styles.coverageRow}>
@@ -285,7 +316,7 @@ export function OptimizeListScreen({ route }: Props) {
                           ]}
                         />
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -302,7 +333,13 @@ export function OptimizeListScreen({ route }: Props) {
                 {insufficientStores.map((store) => {
                   const distanceLabel = formatDistance(store.distanceKm);
                   return (
-                    <View key={store.storeId} style={styles.insufficientCard}>
+                    <Pressable
+                      key={store.storeId}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Informar preços em ${store.storeName}`}
+                      style={({ pressed }) => [styles.insufficientCard, pressed && styles.pressed]}
+                      onPress={() => setSelectedStoreId(store.storeId)}
+                    >
                       <View style={styles.storeCardTop}>
                         <View style={styles.insufficientIcon}>
                           <Ionicons name="help-outline" size={18} color={colors.secondaryDark} />
@@ -321,8 +358,9 @@ export function OptimizeListScreen({ route }: Props) {
                             {Math.round(store.coveragePercent)}%
                           </Text>
                         </View>
+                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -330,6 +368,15 @@ export function OptimizeListScreen({ route }: Props) {
           </>
         )}
       </ScrollView>
+
+      <StoreBasketDetailModal
+        visible={Boolean(selectedStore)}
+        store={selectedStore}
+        onClose={() => setSelectedStoreId(null)}
+        onPriceRecorded={() => {
+          void optimizeQuery.refetch();
+        }}
+      />
     </View>
   );
 }
@@ -520,6 +567,19 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
+  },
+  heroTapHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
+    marginTop: spacing.xs,
+    opacity: 0.92,
+  },
+  heroTapHintText: {
+    color: colors.surface,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption,
   },
   section: {
     gap: spacing.sm,
