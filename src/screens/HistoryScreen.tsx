@@ -24,6 +24,7 @@ import {
   type ReceiptSummary,
 } from '../api/historyApi';
 import { BrandMark } from '../components/BrandMark';
+import { ProductOffersModal } from '../components/ProductOffersModal';
 import type { RootTabParamList } from '../navigation/types';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
@@ -120,6 +121,10 @@ export function HistoryScreen() {
     month: initialDate.getMonth() + 1,
   });
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
+  const [selectedProductForOffers, setSelectedProductForOffers] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   const summaryQuery = useQuery({
     queryKey: ['history', 'summary', selectedPeriod.year, selectedPeriod.month],
@@ -296,7 +301,7 @@ export function HistoryScreen() {
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionHeader}>Variação de Preços</Text>
-                <Text style={styles.sectionHeaderLink}>Preço por unidade</Text>
+                <Text style={styles.sectionHeaderLink}>Toque para comparar</Text>
               </View>
               {variations.length === 0 ? (
                 <View style={styles.card}>
@@ -309,7 +314,21 @@ export function HistoryScreen() {
                   const badge = getVariationBadge(item);
                   const unitLabel = UNIT_LABELS[item.baseUnit] ?? item.baseUnit.toLowerCase();
                   return (
-                    <View key={item.canonicalProductId} style={styles.variationCard}>
+                    <Pressable
+                      key={item.canonicalProductId}
+                      style={({ pressed }) => [
+                        styles.variationCard,
+                        pressed && { opacity: 0.84 },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Comparar ofertas de ${item.canonicalProductName}`}
+                      onPress={() =>
+                        setSelectedProductForOffers({
+                          id: item.canonicalProductId,
+                          name: item.canonicalProductName,
+                        })
+                      }
+                    >
                       <View style={styles.variationLeft}>
                         <Text style={styles.variationTitle} numberOfLines={1}>
                           {item.canonicalProductName}
@@ -323,11 +342,17 @@ export function HistoryScreen() {
                           </Text>
                         </View>
                       </View>
-                      <Text style={styles.variationPrice}>
-                        {formatCurrency(item.latestNormalizedPrice)}
-                        <Text style={styles.variationUnit}>/{unitLabel}</Text>
-                      </Text>
-                    </View>
+                      <View style={styles.variationRight}>
+                        <Text style={styles.variationPrice}>
+                          {formatCurrency(item.latestNormalizedPrice)}
+                          <Text style={styles.variationUnit}>/{unitLabel}</Text>
+                        </Text>
+                        <View style={styles.compareHintRow}>
+                          <Text style={styles.compareHintText}>Ver ofertas</Text>
+                          <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                        </View>
+                      </View>
+                    </Pressable>
                   );
                 })
               )}
@@ -474,6 +499,13 @@ export function HistoryScreen() {
           </View>
         </View>
       </Modal>
+
+      <ProductOffersModal
+        visible={Boolean(selectedProductForOffers)}
+        canonicalProductId={selectedProductForOffers?.id ?? null}
+        productName={selectedProductForOffers?.name}
+        onClose={() => setSelectedProductForOffers(null)}
+      />
     </View>
   );
 }
@@ -729,6 +761,20 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontFamily: fonts.medium,
     fontSize: typography.caption,
+  },
+  variationRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  compareHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  compareHintText: {
+    color: colors.primary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
   },
   emptyCard: {
     backgroundColor: colors.surface,
