@@ -1,15 +1,17 @@
 {
   "expo": {
-    "name": "nuhmercado-fe",
+    "name": "NuhMercado",
     "slug": "nuhmercado-fe",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nuhmercado.app"
     },
     "android": {
+      "package": "com.nuhmercado.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,7 +24,19 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O NuhMercado usa a câmera para ler o QR Code e fotografar suas notinhas fiscais."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O NuhMercado acessa suas fotos para importar imagens de notinhas fiscais."
+        }
+      ]
     ]
   }
 }

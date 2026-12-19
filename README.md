@@ -24,6 +24,20 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
    npm run start
    ```
 
+## Build de Teste Familiar (EAS Build)
+
+O projeto está configurado com `eas.json` e permissões em português para câmera e galeria (`app.json`, identificador `com.nuhmercado.app`).
+
+1. Faça login na sua conta Expo:
+   ```powershell
+   npx eas login
+   ```
+2. Antes de gerar o APK, confira/ajuste `EXPO_PUBLIC_API_URL` no perfil `preview` do `eas.json` para a URL pública do staging.
+3. Gere o APK instalável diretamente nos celulares Android da família:
+   ```powershell
+   npx eas build --profile preview --platform android
+   ```
+
 ## Verificação de tipos
 
 ```powershell
