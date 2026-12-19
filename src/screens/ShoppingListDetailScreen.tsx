@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { EanLookupResponse } from '../api/catalogApi';
 import { ApiError } from '../api/httpClient';
 import {
   addShoppingListItem,
@@ -25,6 +26,7 @@ import {
 } from '../api/shoppingListApi';
 import { AddListItemModal } from '../components/AddListItemModal';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { QuickVariantRegisterModal } from '../components/QuickVariantRegisterModal';
 import type { ListsStackParamList } from '../navigation/types';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
@@ -63,6 +65,7 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   const [modalVisible, setModalVisible] = useState(false);
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [pendingEanLookup, setPendingEanLookup] = useState<EanLookupResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -78,6 +81,7 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
     onSuccess: () => {
       setModalVisible(false);
       setScannerVisible(false);
+      setPendingEanLookup(null);
       setBannerError(null);
       void queryClient.invalidateQueries({ queryKey: detailQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['shopping-lists'] });
@@ -375,10 +379,16 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
         onAddItem={(payload) => addMutation.mutate(payload)}
         onNotFound={(lookup) => {
           setScannerVisible(false);
-          setBannerError(
-            `Código EAN ${lookup.ean} ainda não está no catálogo. Cadastre o produto manualmente.`
-          );
+          setBannerError(null);
+          setPendingEanLookup(lookup);
         }}
+      />
+
+      <QuickVariantRegisterModal
+        visible={Boolean(pendingEanLookup)}
+        lookup={pendingEanLookup}
+        onClose={() => setPendingEanLookup(null)}
+        onRegisteredAndAdd={(payload) => addMutation.mutate(payload)}
       />
     </View>
   );
