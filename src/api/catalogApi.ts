@@ -42,6 +42,32 @@ export interface CreateCanonicalProductPayload {
   baseUnit: BaseUnit;
 }
 
+export interface ExternalProductSuggestion {
+  source: string;
+  productName: string | null;
+  brand: string | null;
+  packageQuantity: number | null;
+  packageUnit: string | null;
+  category: string | null;
+}
+
+export interface EanLookupResponse {
+  ean: string;
+  foundLocally: boolean;
+  variant: ProductVariant | null;
+  canonicalProductName: string | null;
+  externalSuggestion: ExternalProductSuggestion | null;
+}
+
+export interface CreateCatalogVariantPayload {
+  canonicalProductId: string;
+  brand: string;
+  variantName: string;
+  packageQuantity: number;
+  packageUnit: string;
+  ean?: string;
+}
+
 export function searchCatalogProducts(query?: string, limit = 20): Promise<CanonicalProduct[]> {
   const params = new URLSearchParams();
   if (query && query.trim().length > 0) {
@@ -66,4 +92,16 @@ export function searchCatalogVariants(query?: string, limit = 20): Promise<Produ
   }
   params.set('limit', String(limit));
   return httpClient.get<ProductVariant[]>(`/api/v1/catalog/variants?${params.toString()}`);
+}
+
+export function lookupVariantByEan(ean: string): Promise<EanLookupResponse> {
+  return httpClient.get<EanLookupResponse>(
+    `/api/v1/catalog/variants/by-ean/${encodeURIComponent(ean.trim())}`
+  );
+}
+
+export function createCatalogVariant(
+  payload: CreateCatalogVariantPayload
+): Promise<ProductVariant> {
+  return httpClient.post<ProductVariant>('/api/v1/catalog/variants', payload);
 }

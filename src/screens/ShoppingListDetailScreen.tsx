@@ -24,6 +24,7 @@ import {
   updateShoppingListItem,
 } from '../api/shoppingListApi';
 import { AddListItemModal } from '../components/AddListItemModal';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import type { ListsStackParamList } from '../navigation/types';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
@@ -61,6 +62,7 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
   const { listId, listName } = route.params;
   const queryClient = useQueryClient();
   const [modalVisible, setModalVisible] = useState(false);
+  const [scannerVisible, setScannerVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -75,6 +77,7 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
     mutationFn: (payload: AddShoppingListItemPayload) => addShoppingListItem(listId, payload),
     onSuccess: () => {
       setModalVisible(false);
+      setScannerVisible(false);
       setBannerError(null);
       void queryClient.invalidateQueries({ queryKey: detailQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['shopping-lists'] });
@@ -287,11 +290,20 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Bipar código de barras"
+            style={({ pressed }) => [styles.scanButton, pressed && styles.pressed]}
+            onPress={() => setScannerVisible(true)}
+          >
+            <Ionicons name="barcode-outline" size={22} color={colors.primaryDark} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
             onPress={() => setModalVisible(true)}
           >
             <Ionicons name="add" size={20} color={colors.surface} />
-            <Text style={styles.addButtonText}>Adicionar item</Text>
+            <Text style={styles.addButtonText}>Adicionar</Text>
           </Pressable>
         </View>
 
@@ -354,6 +366,19 @@ export function ShoppingListDetailScreen({ route, navigation }: Props) {
         isSubmitting={addMutation.isPending}
         onClose={() => setModalVisible(false)}
         onSubmit={(payload) => addMutation.mutate(payload)}
+      />
+
+      <BarcodeScannerModal
+        visible={scannerVisible}
+        isSubmitting={addMutation.isPending}
+        onClose={() => setScannerVisible(false)}
+        onAddItem={(payload) => addMutation.mutate(payload)}
+        onNotFound={(lookup) => {
+          setScannerVisible(false);
+          setBannerError(
+            `Código EAN ${lookup.ean} ainda não está no catálogo. Cadastre o produto manualmente.`
+          );
+        }}
       />
     </View>
   );
@@ -486,6 +511,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 48,
     ...shadows.card,
+  },
+  scanButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryMuted,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addButtonText: {
     color: colors.surface,
