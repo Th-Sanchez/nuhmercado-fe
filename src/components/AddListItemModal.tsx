@@ -25,7 +25,7 @@ import {
   type AddShoppingListItemPayload,
   type PreferenceMode,
 } from '../api/shoppingListApi';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 interface Props {
   visible: boolean;
@@ -181,7 +181,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Adicionar item</Text>
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
-            <Ionicons name="close" size={26} color={colors.text} />
+            <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>
 
@@ -189,14 +189,17 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
           {!selectedProduct ? (
             <View style={styles.section}>
               <Text style={styles.label}>Qual produto você quer comprar?</Text>
-              <TextInput
-                style={styles.input}
-                value={searchText}
-                onChangeText={setSearchText}
-                placeholder="Ex.: arroz, leite integral, café..."
-                placeholderTextColor={colors.textSecondary}
-                autoFocus
-              />
+              <View style={styles.inputShell}>
+                <Ionicons name="search-outline" size={19} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.inputInner}
+                  value={searchText}
+                  onChangeText={setSearchText}
+                  placeholder="Ex.: arroz, leite integral, café..."
+                  placeholderTextColor={colors.textMuted}
+                  autoFocus
+                />
+              </View>
 
               {productsQuery.isLoading ? (
                 <ActivityIndicator color={colors.primary} style={styles.loader} />
@@ -215,7 +218,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                           {product.category} • base {product.baseUnit}
                         </Text>
                       </View>
-                      <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
+                      <Ionicons name="add-circle" size={26} color={colors.primary} />
                     </Pressable>
                   ))}
                 </View>
@@ -242,7 +245,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                     value={newProductCategory}
                     onChangeText={setNewProductCategory}
                     placeholder="Mercearia"
-                    placeholderTextColor={colors.textSecondary}
+                    placeholderTextColor={colors.textMuted}
                   />
                   <Text style={styles.label}>Unidade base</Text>
                   <View style={styles.chipsRow}>
@@ -307,7 +310,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                   onChangeText={setQuantity}
                   keyboardType="decimal-pad"
                   placeholder="1"
-                  placeholderTextColor={colors.textSecondary}
+                  placeholderTextColor={colors.textMuted}
                 />
                 <View style={styles.chipsRow}>
                   {UNIT_OPTIONS[selectedProduct.baseUnit].map((opt) => (
@@ -329,16 +332,22 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
               <View style={styles.modeStack}>
                 <Pressable
                   accessibilityRole="button"
-                  style={[styles.modeOption, preferenceMode === 'CHEAPEST' && styles.modeOptionActive]}
+                  style={[
+                    styles.modeOption,
+                    preferenceMode === 'CHEAPEST' && {
+                      borderColor: colors.primary,
+                      backgroundColor: colors.primarySoft,
+                    },
+                  ]}
                   onPress={() => setPreferenceMode('CHEAPEST')}
                 >
                   <Text
                     style={[
                       styles.modeOptionTitle,
-                      preferenceMode === 'CHEAPEST' && styles.modeOptionTitleActive,
+                      preferenceMode === 'CHEAPEST' && { color: colors.primary },
                     ]}
                   >
-                    Qualquer marca (mais barato)
+                    Menor preço (qualquer marca)
                   </Text>
                   <Text style={styles.modeOptionHint}>Busca o menor preço por {selectedProduct.baseUnit}</Text>
                 </Pressable>
@@ -347,17 +356,20 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                   accessibilityRole="button"
                   style={[
                     styles.modeOption,
-                    preferenceMode === 'SPECIFIC_BRANDS' && styles.modeOptionActive,
+                    preferenceMode === 'SPECIFIC_BRANDS' && {
+                      borderColor: colors.secondary,
+                      backgroundColor: colors.secondarySoft,
+                    },
                   ]}
                   onPress={() => setPreferenceMode('SPECIFIC_BRANDS')}
                 >
                   <Text
                     style={[
                       styles.modeOptionTitle,
-                      preferenceMode === 'SPECIFIC_BRANDS' && styles.modeOptionTitleActive,
+                      preferenceMode === 'SPECIFIC_BRANDS' && { color: colors.secondaryDark },
                     ]}
                   >
-                    Escolher marca(s)
+                    Marcas favoritas
                   </Text>
                   <Text style={styles.modeOptionHint}>Aceita apenas as marcas que você marcar</Text>
                 </Pressable>
@@ -367,14 +379,17 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                     accessibilityRole="button"
                     style={[
                       styles.modeOption,
-                      preferenceMode === 'SPECIFIC_VARIANT' && styles.modeOptionActive,
+                      preferenceMode === 'SPECIFIC_VARIANT' && {
+                        borderColor: colors.tertiary,
+                        backgroundColor: colors.tertiarySoft,
+                      },
                     ]}
                     onPress={() => setPreferenceMode('SPECIFIC_VARIANT')}
                   >
                     <Text
                       style={[
                         styles.modeOptionTitle,
-                        preferenceMode === 'SPECIFIC_VARIANT' && styles.modeOptionTitleActive,
+                        preferenceMode === 'SPECIFIC_VARIANT' && { color: colors.tertiary },
                       ]}
                     >
                       Produto exato
@@ -394,7 +409,13 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                           <Pressable
                             key={brand}
                             accessibilityRole="button"
-                            style={[styles.chip, active && styles.chipActive]}
+                            style={[
+                              styles.chip,
+                              active && {
+                                backgroundColor: colors.secondary,
+                                borderColor: colors.secondary,
+                              },
+                            ]}
                             onPress={() => toggleBrand(brand)}
                           >
                             <Text style={[styles.chipText, active && styles.chipTextActive]}>
@@ -412,7 +433,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                       value={customBrand}
                       onChangeText={setCustomBrand}
                       placeholder="Adicionar outra marca"
-                      placeholderTextColor={colors.textSecondary}
+                      placeholderTextColor={colors.textMuted}
                       onSubmitEditing={handleAddCustomBrand}
                     />
                     <Pressable accessibilityRole="button" style={styles.chip} onPress={handleAddCustomBrand}>
@@ -436,7 +457,13 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                       <Pressable
                         key={variant.id}
                         accessibilityRole="button"
-                        style={[styles.resultRow, active && styles.resultRowActive]}
+                        style={[
+                          styles.resultRow,
+                          active && {
+                            borderColor: colors.tertiary,
+                            backgroundColor: colors.tertiarySoft,
+                          },
+                        ]}
                         onPress={() => setSelectedVariantId(variant.id)}
                       >
                         <View style={styles.resultTextGroup}>
@@ -448,7 +475,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
                         <Ionicons
                           name={active ? 'checkmark-circle' : 'ellipse-outline'}
                           size={24}
-                          color={active ? colors.primary : colors.textSecondary}
+                          color={active ? colors.tertiary : colors.textMuted}
                         />
                       </Pressable>
                     );
@@ -458,6 +485,7 @@ export function AddListItemModal({ visible, isSubmitting, onClose, onSubmit }: P
 
               {errorMessage ? (
                 <View style={styles.errorBox}>
+                  <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
                   <Text style={styles.errorText}>{errorMessage}</Text>
                 </View>
               ) : null}
@@ -499,12 +527,14 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: typography.title,
-    fontWeight: '700',
   },
   closeButton: {
-    minWidth: 40,
-    minHeight: 40,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -520,21 +550,40 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '700',
   },
   subTitle: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.subtitle,
+  },
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 50,
+  },
+  inputInner: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: typography.bodyLarge,
+    color: colors.text,
+    paddingVertical: 10,
   },
   input: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     minHeight: 48,
+    fontFamily: fonts.medium,
     fontSize: typography.body,
     color: colors.text,
   },
@@ -551,13 +600,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     padding: spacing.md,
-    minHeight: 56,
-  },
-  resultRowActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.successBackground,
+    minHeight: 58,
+    ...shadows.card,
   },
   resultTextGroup: {
     flex: 1,
@@ -565,27 +611,28 @@ const styles = StyleSheet.create({
   },
   resultName: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '600',
   },
   resultMeta: {
     color: colors.textSecondary,
+    fontFamily: fonts.medium,
     fontSize: typography.caption,
   },
   selectedCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.successBackground,
-    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryMuted,
     borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.md,
   },
   changeText: {
     color: colors.primary,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '700',
   },
   qtyRow: {
     flexDirection: 'row',
@@ -594,6 +641,7 @@ const styles = StyleSheet.create({
   },
   qtyInput: {
     width: 100,
+    backgroundColor: colors.surface,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -602,7 +650,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
@@ -616,8 +664,8 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: typography.caption,
-    fontWeight: '700',
   },
   chipTextActive: {
     color: colors.surface,
@@ -628,39 +676,35 @@ const styles = StyleSheet.create({
   modeOption: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
     padding: spacing.md,
     gap: 2,
-  },
-  modeOptionActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.successBackground,
+    ...shadows.card,
   },
   modeOptionTitle: {
     color: colors.text,
-    fontSize: typography.body,
-    fontWeight: '700',
-  },
-  modeOptionTitleActive: {
-    color: colors.primary,
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
   },
   modeOptionHint: {
     color: colors.textSecondary,
+    fontFamily: fonts.medium,
     fontSize: typography.caption,
   },
   createCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
+    ...shadows.card,
   },
   outlineButton: {
     borderColor: colors.primary,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
@@ -668,29 +712,36 @@ const styles = StyleSheet.create({
   },
   outlineButtonText: {
     color: colors.primary,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '700',
   },
   primaryButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    minHeight: 52,
+    borderRadius: radius.md,
+    minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,
   },
   primaryButtonText: {
     color: colors.surface,
-    fontSize: typography.body,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
   },
   errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     backgroundColor: colors.errorBackground,
+    borderColor: colors.errorBorder,
+    borderWidth: 1,
     borderRadius: radius.sm,
-    padding: spacing.md,
+    padding: spacing.sm + 4,
   },
   errorText: {
+    flex: 1,
     color: colors.error,
-    fontSize: typography.body,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption + 1,
   },
 });

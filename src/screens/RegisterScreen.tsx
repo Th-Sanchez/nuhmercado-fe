@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import {
@@ -14,7 +15,7 @@ import {
 import { ApiError } from '../api/httpClient';
 import { useAuth } from '../auth/AuthContext';
 import type { AuthStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -24,6 +25,7 @@ export function RegisterScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -75,76 +77,102 @@ export function RegisterScreen({ navigation }: Props) {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.card}>
           <Text style={styles.description}>
-            Preencha os dados abaixo para começar a usar o NuhMercado.
+            Crie sua conta gratuita para organizar listas e acompanhar os preços nos mercados de São Caetano do Sul.
           </Text>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Nome</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="Ex.: Maria Silva"
-              placeholderTextColor={colors.textSecondary}
-              textContentType="name"
-              editable={!submitting}
-            />
+            <View style={styles.inputShell}>
+              <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="Ex.: Maria Silva"
+                placeholderTextColor={colors.textMuted}
+                textContentType="name"
+                editable={!submitting}
+              />
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>E-mail</Text>
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="seuemail@exemplo.com"
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="emailAddress"
-              editable={!submitting}
-            />
+            <View style={styles.inputShell}>
+              <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="seuemail@exemplo.com"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="emailAddress"
+                editable={!submitting}
+              />
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Senha (mín. 8 caracteres)</Text>
-            <TextInput
-              style={styles.input}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Crie uma senha"
-              placeholderTextColor={colors.textSecondary}
-              secureTextEntry
-              autoCapitalize="none"
-              textContentType="newPassword"
-              editable={!submitting}
-            />
+            <View style={styles.inputShell}>
+              <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Crie uma senha"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                textContentType="newPassword"
+                editable={!submitting}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                style={styles.eyeButton}
+                onPress={() => setShowPassword((prev) => !prev)}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Confirmar senha</Text>
-            <TextInput
-              style={styles.input}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Repita sua senha"
-              placeholderTextColor={colors.textSecondary}
-              secureTextEntry
-              autoCapitalize="none"
-              textContentType="newPassword"
-              editable={!submitting}
-              onSubmitEditing={() => {
-                void handleSubmit();
-              }}
-            />
+            <View style={styles.inputShell}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={colors.textSecondary} />
+              <TextInput
+                style={styles.input}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Repita sua senha"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                textContentType="newPassword"
+                editable={!submitting}
+                onSubmitEditing={() => {
+                  void handleSubmit();
+                }}
+              />
+            </View>
           </View>
 
           {errorMessage ? (
             <View style={styles.errorBox}>
+              <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           ) : null}
@@ -154,7 +182,7 @@ export function RegisterScreen({ navigation }: Props) {
             disabled={submitting}
             style={({ pressed }) => [
               styles.primaryButton,
-              (pressed || submitting) && styles.buttonDisabled,
+              (pressed || submitting) && styles.buttonPressed,
             ]}
             onPress={() => {
               void handleSubmit();
@@ -189,63 +217,89 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     padding: spacing.md,
+    paddingBottom: spacing.xl,
   },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.md,
+    ...shadows.elevated,
   },
   description: {
     color: colors.textSecondary,
-    fontSize: typography.body,
-    lineHeight: 24,
-  },
-  fieldGroup: {
-    gap: spacing.xs,
-  },
-  label: {
-    color: colors.text,
-    fontSize: typography.body,
-    fontWeight: '600',
-  },
-  input: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    minHeight: 50,
-    fontSize: typography.body,
-    color: colors.text,
-  },
-  errorBox: {
-    backgroundColor: colors.errorBackground,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-  },
-  errorText: {
-    color: colors.error,
+    fontFamily: fonts.medium,
     fontSize: typography.body,
     lineHeight: 22,
   },
-  primaryButton: {
-    minHeight: 52,
-    backgroundColor: colors.primary,
+  fieldGroup: {
+    gap: spacing.xs + 2,
+  },
+  label: {
+    color: colors.text,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.body,
+  },
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
     borderRadius: radius.sm,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    minHeight: 52,
+    gap: spacing.sm,
+  },
+  input: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: typography.bodyLarge,
+    color: colors.text,
+    paddingVertical: 10,
+  },
+  eyeButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderColor: colors.errorBorder,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    padding: spacing.sm + 4,
+  },
+  errorText: {
+    flex: 1,
+    color: colors.error,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption + 1,
+    lineHeight: 20,
+  },
+  primaryButton: {
+    minHeight: 54,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,
   },
-  buttonDisabled: {
-    opacity: 0.75,
+  buttonPressed: {
+    opacity: 0.82,
   },
   primaryButtonText: {
     color: colors.surface,
-    fontSize: typography.body,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
   },
   linkButton: {
     minHeight: 48,
@@ -254,7 +308,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     color: colors.primary,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '600',
   },
 });

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
@@ -11,12 +12,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchApiHealth } from '../api/healthApi';
 import { ApiError } from '../api/httpClient';
 import { updateMyProfile } from '../api/userApi';
 import { useAuth } from '../auth/AuthContext';
+import { BrandMark } from '../components/BrandMark';
 import { env } from '../config/env';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
+
+const RADIUS_PRESETS = [3, 5, 10] as const;
 
 function formatDecimal(value: number | undefined): string {
   if (value === undefined || Number.isNaN(value)) {
@@ -37,7 +42,19 @@ function parseDecimalInput(raw: string): number | null {
   return Math.round(parsed * 100) / 100;
 }
 
+function getInitials(name: string | undefined): string {
+  if (!name) {
+    return 'NM';
+  }
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { user, setUser, signOut } = useAuth();
   const queryClient = useQueryClient();
 
@@ -82,6 +99,7 @@ export function ProfileScreen() {
   });
 
   const isHealthy = healthQuery.data?.status === 'UP';
+  const currentRadiusNum = parseDecimalInput(maxRadiusKm);
 
   function handleSave() {
     const trimmedName = name.trim();
@@ -127,79 +145,128 @@ export function ProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: Math.max(insets.top + spacing.sm, spacing.md) },
+        ]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          <Text style={styles.title}>{user?.name ?? 'Minha conta'}</Text>
-          <Text style={styles.body}>{user?.email}</Text>
+        <View style={styles.topHeader}>
+          <BrandMark variant="inline" locationLabel="SCS • SP" />
+          <Text style={styles.pageTitle}>Perfil</Text>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.subtitle}>Preferências de cálculo</Text>
+        <View style={styles.heroCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{getInitials(user?.name)}</Text>
+          </View>
+          <View style={styles.heroTextGroup}>
+            <Text style={styles.heroName} numberOfLines={1}>
+              {user?.name ?? 'Minha conta'}
+            </Text>
+            <Text style={styles.heroEmail} numberOfLines={1}>
+              {user?.email}
+            </Text>
+            <View style={styles.locationChip}>
+              <Ionicons name="location-outline" size={14} color={colors.primary} />
+              <Text style={styles.locationChipText}>São Caetano do Sul, SP</Text>
+            </View>
+          </View>
+        </View>
 
+        <Text style={styles.sectionLabel}>Preferências de Compra</Text>
+        <View style={styles.card}>
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Nome</Text>
+            <Text style={styles.label}>Nome da conta</Text>
             <TextInput
               style={styles.input}
               value={name}
               onChangeText={setName}
               placeholder="Seu nome"
-              placeholderTextColor={colors.textSecondary}
+              placeholderTextColor={colors.textMuted}
               editable={!updateMutation.isPending}
             />
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Custo por km (R$)</Text>
-            <TextInput
-              style={styles.input}
-              value={costPerKm}
-              onChangeText={setCostPerKm}
-              keyboardType="decimal-pad"
-              placeholder="1,50"
-              placeholderTextColor={colors.textSecondary}
-              editable={!updateMutation.isPending}
-            />
-          </View>
+          <View style={styles.divider} />
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Penalidade por minuto (R$)</Text>
-            <TextInput
-              style={styles.input}
-              value={timePenaltyPerMin}
-              onChangeText={setTimePenaltyPerMin}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-              placeholderTextColor={colors.textSecondary}
-              editable={!updateMutation.isPending}
-            />
+            <Text style={styles.label}>Raio de busca</Text>
+            <Text style={styles.helperText}>Distância máxima entre mercados</Text>
+            <View style={styles.presetRow}>
+              {RADIUS_PRESETS.map((km) => {
+                const active = currentRadiusNum !== null && Math.abs(currentRadiusNum - km) < 0.01;
+                return (
+                  <Pressable
+                    key={km}
+                    accessibilityRole="button"
+                    style={[styles.presetChip, active && styles.presetChipActive]}
+                    onPress={() => setMaxRadiusKm(formatDecimal(km))}
+                  >
+                    <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                      {km} km
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Raio máximo de busca (km)</Text>
-            <TextInput
-              style={styles.input}
-              value={maxRadiusKm}
-              onChangeText={setMaxRadiusKm}
-              keyboardType="decimal-pad"
-              placeholder="5,00"
-              placeholderTextColor={colors.textSecondary}
-              editable={!updateMutation.isPending}
-            />
+          <View style={styles.divider} />
+
+          <View style={styles.twoColRow}>
+            <View style={styles.colField}>
+              <Text style={styles.label}>Custo / km (R$)</Text>
+              <TextInput
+                style={styles.input}
+                value={costPerKm}
+                onChangeText={setCostPerKm}
+                keyboardType="decimal-pad"
+                placeholder="1,50"
+                placeholderTextColor={colors.textMuted}
+                editable={!updateMutation.isPending}
+              />
+            </View>
+            <View style={styles.colField}>
+              <Text style={styles.label}>Raio (km)</Text>
+              <TextInput
+                style={styles.input}
+                value={maxRadiusKm}
+                onChangeText={setMaxRadiusKm}
+                keyboardType="decimal-pad"
+                placeholder="5,00"
+                placeholderTextColor={colors.textMuted}
+                editable={!updateMutation.isPending}
+              />
+            </View>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Economia mínima p/ dividir compra (R$)</Text>
-            <TextInput
-              style={styles.input}
-              value={minSplitSavings}
-              onChangeText={setMinSplitSavings}
-              keyboardType="decimal-pad"
-              placeholder="20,00"
-              placeholderTextColor={colors.textSecondary}
-              editable={!updateMutation.isPending}
-            />
+          <View style={styles.twoColRow}>
+            <View style={styles.colField}>
+              <Text style={styles.label}>Tempo / min (R$)</Text>
+              <TextInput
+                style={styles.input}
+                value={timePenaltyPerMin}
+                onChangeText={setTimePenaltyPerMin}
+                keyboardType="decimal-pad"
+                placeholder="0,00"
+                placeholderTextColor={colors.textMuted}
+                editable={!updateMutation.isPending}
+              />
+            </View>
+            <View style={styles.colField}>
+              <Text style={styles.label}>Econ. mín. (R$)</Text>
+              <TextInput
+                style={styles.input}
+                value={minSplitSavings}
+                onChangeText={setMinSplitSavings}
+                keyboardType="decimal-pad"
+                placeholder="20,00"
+                placeholderTextColor={colors.textMuted}
+                editable={!updateMutation.isPending}
+              />
+            </View>
           </View>
 
           {formFeedback ? (
@@ -209,6 +276,15 @@ export function ProfileScreen() {
                 formFeedback.type === 'success' ? styles.successBadge : styles.errorBadge,
               ]}
             >
+              <Ionicons
+                name={
+                  formFeedback.type === 'success'
+                    ? 'checkmark-circle-outline'
+                    : 'alert-circle-outline'
+                }
+                size={18}
+                color={formFeedback.type === 'success' ? colors.primary : colors.error}
+              />
               <Text
                 style={[
                   styles.badgeText,
@@ -224,7 +300,7 @@ export function ProfileScreen() {
             accessibilityRole="button"
             disabled={updateMutation.isPending}
             style={({ pressed }) => [
-              styles.button,
+              styles.primaryButton,
               (pressed || updateMutation.isPending) && styles.buttonPressed,
             ]}
             onPress={handleSave}
@@ -232,33 +308,43 @@ export function ProfileScreen() {
             {updateMutation.isPending ? (
               <ActivityIndicator color={colors.surface} />
             ) : (
-              <Text style={styles.buttonText}>Salvar preferências</Text>
+              <Text style={styles.primaryButtonText}>Salvar preferências</Text>
             )}
           </Pressable>
         </View>
 
+        <Text style={styles.sectionLabel}>Conta & Sistema</Text>
         <View style={styles.card}>
-          <Text style={styles.subtitle}>Status da conexão com a API</Text>
-          <Text style={styles.caption}>Endpoint: {env.apiBaseUrl}/api/v1/health</Text>
-
-          {healthQuery.isLoading || healthQuery.isFetching ? (
-            <View style={styles.statusRow}>
-              <ActivityIndicator color={colors.primary} />
-              <Text style={styles.body}>Verificando conexão...</Text>
+          <View style={styles.infoRow}>
+            <View style={styles.infoIconCircle}>
+              <Ionicons name="server-outline" size={20} color={colors.primary} />
             </View>
-          ) : healthQuery.isError ? (
-            <View style={[styles.badge, styles.errorBadge]}>
-              <Text style={[styles.badgeText, styles.errorText]}>
-                Desconectado: {healthQuery.error instanceof Error ? healthQuery.error.message : 'Erro desconhecido'}
+            <View style={styles.infoTextGroup}>
+              <Text style={styles.infoTitle}>Conexão com a API</Text>
+              <Text style={styles.caption} numberOfLines={1}>
+                {env.apiBaseUrl}
               </Text>
             </View>
-          ) : (
-            <View style={[styles.badge, isHealthy ? styles.successBadge : styles.errorBadge]}>
-              <Text style={[styles.badgeText, isHealthy ? styles.successText : styles.errorText]}>
-                {healthQuery.data?.service} • {healthQuery.data?.status}
-              </Text>
-            </View>
-          )}
+            {healthQuery.isLoading || healthQuery.isFetching ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <View
+                style={[
+                  styles.statusPill,
+                  isHealthy ? styles.successBadge : styles.errorBadge,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusPillText,
+                    isHealthy ? styles.successText : styles.errorText,
+                  ]}
+                >
+                  {isHealthy ? 'Online' : 'Offline'}
+                </Text>
+              </View>
+            )}
+          </View>
 
           <Pressable
             accessibilityRole="button"
@@ -267,8 +353,21 @@ export function ProfileScreen() {
               void healthQuery.refetch();
             }}
           >
+            <Ionicons name="refresh-outline" size={18} color={colors.primary} />
             <Text style={styles.secondaryButtonText}>Testar conexão</Text>
           </Pressable>
+
+          <View style={styles.divider} />
+
+          <View style={styles.infoRow}>
+            <View style={styles.infoIconNeutral}>
+              <Ionicons name="information-circle-outline" size={20} color={colors.textSecondary} />
+            </View>
+            <Text style={styles.infoTitle}>Sobre o NuhMercado</Text>
+            <View style={styles.versionPill}>
+              <Text style={styles.versionText}>v1.0.0</Text>
+            </View>
+          </View>
         </View>
 
         <Pressable
@@ -278,6 +377,7 @@ export function ProfileScreen() {
             void signOut();
           }}
         >
+          <Ionicons name="log-out-outline" size={20} color={colors.error} />
           <Text style={styles.logoutButtonText}>Sair da conta</Text>
         </Pressable>
       </ScrollView>
@@ -291,75 +391,177 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   container: {
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  topHeader: {
+    gap: 2,
+  },
+  pageTitle: {
+    color: colors.text,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.heading,
+    letterSpacing: -0.5,
+    marginTop: spacing.xs,
+  },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.xl,
+    padding: spacing.md + 4,
+    gap: spacing.md,
+    ...shadows.card,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: colors.surface,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.title,
+  },
+  heroTextGroup: {
+    flex: 1,
+    gap: 3,
+  },
+  heroName: {
+    color: colors.text,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.title - 2,
+  },
+  heroEmail: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption + 1,
+  },
+  locationChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    marginTop: 4,
+  },
+  locationChipText: {
+    color: colors.primary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  sectionLabel: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+    marginTop: spacing.xs,
+    marginBottom: -spacing.xs,
+    paddingHorizontal: 2,
   },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    borderRadius: radius.lg,
+    padding: spacing.md + 2,
+    gap: spacing.sm + 4,
+    ...shadows.card,
   },
-  title: {
-    color: colors.text,
-    fontSize: typography.title,
-    fontWeight: '700',
-  },
-  subtitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  body: {
-    color: colors.textSecondary,
-    fontSize: typography.body,
-    lineHeight: 24,
-  },
-  caption: {
-    color: colors.textSecondary,
-    fontSize: typography.caption,
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
   },
   fieldGroup: {
-    gap: spacing.xs,
+    gap: 6,
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+  },
+  colField: {
+    flex: 1,
+    gap: 6,
   },
   label: {
     color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '600',
+  },
+  helperText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+  },
+  caption: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.micro,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: 4,
+  },
+  presetChip: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: radius.pill,
+    backgroundColor: colors.background,
+    borderColor: colors.borderStrong,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetChipActive: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+  },
+  presetChipText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  presetChipTextActive: {
+    color: colors.primary,
   },
   input: {
     backgroundColor: colors.background,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     minHeight: 48,
+    fontFamily: fonts.medium,
     fontSize: typography.body,
     color: colors.text,
   },
-  statusRow: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  badge: {
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
   },
   successBadge: {
-    backgroundColor: colors.successBackground,
+    backgroundColor: colors.primarySoft,
   },
   errorBadge: {
     backgroundColor: colors.errorBackground,
   },
   badgeText: {
-    fontSize: typography.body,
-    fontWeight: '600',
+    flex: 1,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption + 1,
   },
   successText: {
     color: colors.primary,
@@ -367,49 +569,104 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.error,
   },
-  button: {
-    marginTop: spacing.xs,
+  primaryButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    minHeight: 50,
+    borderRadius: radius.md,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: spacing.xs,
+  },
+  primaryButtonText: {
+    color: colors.surface,
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+  },
+  infoIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoIconNeutral: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoTextGroup: {
+    flex: 1,
+    gap: 1,
+  },
+  infoTitle: {
+    flex: 1,
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  statusPill: {
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  statusPillText: {
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  versionPill: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  versionText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
   },
   secondaryButton: {
-    marginTop: spacing.xs,
+    flexDirection: 'row',
+    gap: 6,
     backgroundColor: colors.background,
-    borderColor: colors.primary,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    minHeight: 48,
+    borderColor: colors.primaryMuted,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  logoutButton: {
-    backgroundColor: colors.errorBackground,
-    borderColor: colors.error,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  buttonText: {
-    color: colors.surface,
-    fontSize: typography.body,
-    fontWeight: '700',
   },
   secondaryButtonText: {
     color: colors.primary,
+    fontFamily: fonts.bold,
     fontSize: typography.body,
-    fontWeight: '700',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.surface,
+    borderColor: colors.errorBorder,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xs,
   },
   logoutButtonText: {
     color: colors.error,
-    fontSize: typography.body,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
+  },
+  buttonPressed: {
+    opacity: 0.82,
   },
 });

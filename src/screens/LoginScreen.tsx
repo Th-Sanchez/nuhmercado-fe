@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import {
@@ -11,15 +12,18 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../api/httpClient';
 import { useAuth } from '../auth/AuthContext';
+import { BrandMark } from '../components/BrandMark';
 import type { AuthStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
   const { signIn } = useAuth();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,213 +58,317 @@ export function LoginScreen({ navigation }: Props) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+    <View style={styles.root}>
+      <View pointerEvents="none" style={styles.decorEmerald} />
+      <View pointerEvents="none" style={styles.decorAmber} />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.brand}>NuhMercado</Text>
-          <Text style={styles.subtitle}>
-            Entre para organizar suas listas de compras e acompanhar onde economizar mais.
-          </Text>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Entrar na conta</Text>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>E-mail</Text>
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="seuemail@exemplo.com"
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="emailAddress"
-              editable={!submitting}
-            />
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top + spacing.lg, spacing.xl + spacing.md),
+              paddingBottom: Math.max(insets.bottom + spacing.md, spacing.lg),
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.hero}>
+            <BrandMark variant="hero" />
+            <Text style={styles.brand}>NuhMercado</Text>
+            <Text style={styles.subtitle}>
+              Economize nas compras do mês em São Caetano do Sul
+            </Text>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Senha</Text>
-            <View style={styles.passwordRow}>
-              <TextInput
-                style={[styles.input, styles.passwordInput]}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Sua senha"
-                placeholderTextColor={colors.textSecondary}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                textContentType="password"
-                editable={!submitting}
-                onSubmitEditing={() => {
-                  void handleSubmit();
-                }}
-              />
-              <Pressable
-                accessibilityRole="button"
-                style={styles.toggleButton}
-                onPress={() => setShowPassword((prev) => !prev)}
-              >
-                <Text style={styles.toggleText}>{showPassword ? 'Ocultar' : 'Mostrar'}</Text>
-              </Pressable>
+          <View style={styles.card}>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>E-mail</Text>
+              <View style={styles.inputShell}>
+                <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.input}
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="seuemail@exemplo.com"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="emailAddress"
+                  editable={!submitting}
+                />
+              </View>
             </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Senha</Text>
+              <View style={styles.inputShell}>
+                <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.input}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Sua senha"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  textContentType="password"
+                  editable={!submitting}
+                  onSubmitEditing={() => {
+                    void handleSubmit();
+                  }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  style={styles.eyeButton}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {errorMessage ? (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
+                <Text style={styles.errorText}>{errorMessage}</Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitting}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                (pressed || submitting) && styles.buttonPressed,
+              ]}
+              onPress={() => {
+                void handleSubmit();
+              }}
+            >
+              {submitting ? (
+                <ActivityIndicator color={colors.surface} />
+              ) : (
+                <Text style={styles.primaryButtonText}>Entrar</Text>
+              )}
+            </Pressable>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>ou</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitting}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
+              onPress={() => navigation.navigate('Register')}
+            >
+              <Text style={styles.secondaryButtonText}>Criar minha conta</Text>
+            </Pressable>
           </View>
 
-          {errorMessage ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-            </View>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              (pressed || submitting) && styles.buttonDisabled,
-            ]}
-            onPress={() => {
-              void handleSubmit();
-            }}
-          >
-            {submitting ? (
-              <ActivityIndicator color={colors.surface} />
-            ) : (
-              <Text style={styles.primaryButtonText}>Entrar</Text>
-            )}
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            style={styles.linkButton}
-            onPress={() => navigation.navigate('Register')}
-          >
-            <Text style={styles.linkText}>Ainda não tem conta? Criar conta</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <View style={styles.footerBadge}>
+            <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
+            <Text style={styles.footerText}>
+              Feito para a família • Leitura rápida de notinhas fiscais
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
+  root: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  decorEmerald: {
+    position: 'absolute',
+    top: -110,
+    left: -90,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: colors.primarySoft,
+    opacity: 0.75,
+  },
+  decorAmber: {
+    position: 'absolute',
+    top: -60,
+    right: -110,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: colors.secondarySoft,
+    opacity: 0.85,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: spacing.md,
+    paddingHorizontal: spacing.md + 4,
     gap: spacing.lg,
   },
-  header: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
+  hero: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
   },
   brand: {
-    color: colors.primary,
-    fontSize: 32,
-    fontWeight: '800',
+    color: colors.text,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.display,
+    letterSpacing: -0.6,
+    marginTop: 2,
   },
   subtitle: {
     color: colors.textSecondary,
-    fontSize: typography.body,
-    lineHeight: 24,
+    fontFamily: fonts.medium,
+    fontSize: typography.bodyLarge,
+    lineHeight: 23,
+    textAlign: 'center',
+    maxWidth: 300,
   },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.md,
-  },
-  cardTitle: {
-    color: colors.text,
-    fontSize: typography.title,
-    fontWeight: '700',
+    ...shadows.elevated,
   },
   fieldGroup: {
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
   },
   label: {
     color: colors.text,
+    fontFamily: fonts.semiBold,
     fontSize: typography.body,
-    fontWeight: '600',
   },
-  input: {
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.background,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    minHeight: 50,
-    fontSize: typography.body,
-    color: colors.text,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    minHeight: 52,
+    gap: spacing.sm,
   },
-  passwordRow: {
+  input: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: typography.bodyLarge,
+    color: colors.text,
+    paddingVertical: 10,
+  },
+  eyeButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  passwordInput: {
-    flex: 1,
-  },
-  toggleButton: {
-    minHeight: 50,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  toggleText: {
-    color: colors.primary,
-    fontSize: typography.caption,
-    fontWeight: '700',
-  },
-  errorBox: {
     backgroundColor: colors.errorBackground,
+    borderColor: colors.errorBorder,
+    borderWidth: 1,
     borderRadius: radius.sm,
-    padding: spacing.md,
+    padding: spacing.sm + 4,
   },
   errorText: {
+    flex: 1,
     color: colors.error,
-    fontSize: typography.body,
-    lineHeight: 22,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption + 1,
+    lineHeight: 20,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     backgroundColor: colors.primary,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,
   },
-  buttonDisabled: {
-    opacity: 0.75,
-  },
   primaryButtonText: {
     color: colors.surface,
-    fontSize: typography.body,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
   },
-  linkButton: {
-    minHeight: 48,
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginVertical: 2,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    color: colors.textMuted,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+  },
+  secondaryButton: {
+    minHeight: 52,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkText: {
-    color: colors.primary,
-    fontSize: typography.body,
-    fontWeight: '600',
+  secondaryButtonText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
+  },
+  buttonPressed: {
+    opacity: 0.82,
+  },
+  footerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    alignSelf: 'center',
+  },
+  footerText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.micro,
+    textAlign: 'center',
+    flexShrink: 1,
   },
 });

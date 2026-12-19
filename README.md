@@ -6,12 +6,12 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
 
 - `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `historyApi`, `healthApi`).
 - `src/auth/` — `AuthContext` gerenciando sessão persistida com `expo-secure-store` e logout automático em caso de sessão inválida.
-- `src/components/` — Componentes reutilizáveis (`AddListItemModal`, `ReceiptReviewView`).
+- `src/components/` — Componentes reutilizáveis (`BrandMark`, `AddListItemModal`, `ReceiptReviewView`).
 - `src/config/env.ts` — Variáveis de ambiente (`EXPO_PUBLIC_API_URL`).
-- `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`), stack de listas (`ListsHome`, `ListDetail`) e abas protegidas (`Listas`, `Escanear`, `Histórico` e `Perfil`).
+- `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`), stack de listas (`ListsHome`, `ListDetail`) e abas protegidas com tab bar customizada em pílula (`Listas`, `Escanear`, `Histórico` e `Perfil`).
 - `src/providers/` — `QueryProvider` do TanStack Query.
-- `src/screens/` — Telas do app (login, cadastro, listas de compras com *optimistic updates*, captura/revisão de notinhas com desfazer baixa automática, histórico de gastos com resumo mensal e variação de preços, e perfil/preferências).
-- `src/theme/tokens.ts` — Tokens visuais acessíveis (cores, espaçamentos, raios e tipografia).
+- `src/screens/` — Telas do app redesenhadas com o Design System **NuhMercado Fresh Market** (login, cadastro, listas de compras com *optimistic updates* e busca rápida, captura/revisão de notinhas com desfazer baixa automática, histórico de gastos com resumo mensal/variação de preços e perfil/preferências).
+- `src/theme/tokens.ts` — Tokens visuais **NuhMercado Fresh Market** (paleta `#FAF8F5` / `#16794B` / `#E86F2C` / `#0F766E`, tipografia `Plus Jakarta Sans`, espaçamentos, raios e sombras).
 
 ## Como rodar localmente
 

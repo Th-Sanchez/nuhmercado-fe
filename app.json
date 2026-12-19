@@ -36,7 +36,8 @@
         {
           "photosPermission": "O NuhMercado acessa suas fotos para importar imagens de notinhas fiscais."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

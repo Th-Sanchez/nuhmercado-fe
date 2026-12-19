@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { ApiError } from '../api/httpClient';
@@ -24,18 +25,35 @@ import {
 } from '../api/shoppingListApi';
 import { AddListItemModal } from '../components/AddListItemModal';
 import type { ListsStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 type Props = NativeStackScreenProps<ListsStackParamList, 'ListDetail'>;
 
-function formatPreferenceLabel(item: ShoppingListItem): string {
+function getPreferenceBadge(item: ShoppingListItem): {
+  label: string;
+  bg: string;
+  fg: string;
+} {
   switch (item.preferenceMode) {
-    case 'CHEAPEST':
-      return 'Qualquer marca (mais barato)';
-    case 'SPECIFIC_BRANDS':
-      return `Marcas: ${item.preferredBrands.join(', ')}`;
     case 'SPECIFIC_VARIANT':
-      return item.preferredVariantName ?? item.preferredVariantBrand ?? 'Produto exato';
+      return {
+        label: `Produto exato: ${item.preferredVariantName ?? item.preferredVariantBrand ?? 'Selecionado'}`,
+        bg: colors.tertiarySoft,
+        fg: colors.tertiary,
+      };
+    case 'SPECIFIC_BRANDS':
+      return {
+        label: `Marcas: ${item.preferredBrands.join(', ')}`,
+        bg: colors.secondarySoft,
+        fg: colors.secondaryDark,
+      };
+    case 'CHEAPEST':
+    default:
+      return {
+        label: 'Menor preço',
+        bg: colors.primarySoft,
+        fg: colors.primary,
+      };
   }
 }
 
@@ -43,6 +61,7 @@ export function ShoppingListDetailScreen({ route }: Props) {
   const { listId } = route.params;
   const queryClient = useQueryClient();
   const [modalVisible, setModalVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [bannerError, setBannerError] = useState<string | null>(null);
 
   const detailQueryKey = ['shopping-list-detail', listId] as const;
@@ -119,12 +138,31 @@ export function ShoppingListDetailScreen({ route }: Props) {
   });
 
   const items = detailQuery.data?.items ?? [];
-  const pendingItems = items.filter((item) => item.status === 'PENDING');
-  const boughtItems = items.filter((item) => item.status === 'BOUGHT');
+  const totalCount = items.length;
+  const boughtCount = items.filter((item) => item.status === 'BOUGHT').length;
+  const remainingCount = totalCount - boughtCount;
+  const progressPct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) {
+      return items;
+    }
+    return items.filter(
+      (item) =>
+        item.canonicalProductName.toLowerCase().includes(q) ||
+        item.preferredBrands.some((b) => b.toLowerCase().includes(q)) ||
+        (item.preferredVariantName ?? '').toLowerCase().includes(q)
+    );
+  }, [items, searchQuery]);
+
+  const pendingItems = filteredItems.filter((item) => item.status === 'PENDING');
+  const boughtItems = filteredItems.filter((item) => item.status === 'BOUGHT');
 
   function renderItemCard(item: ShoppingListItem) {
     const isBought = item.status === 'BOUGHT';
     const nextStatus: ShoppingListItemStatus = isBought ? 'PENDING' : 'BOUGHT';
+    const badge = getPreferenceBadge(item);
 
     return (
       <View key={item.id} style={[styles.itemCard, isBought && styles.itemCardBought]}>
@@ -134,31 +172,39 @@ export function ShoppingListDetailScreen({ route }: Props) {
           style={styles.checkArea}
           onPress={() => toggleMutation.mutate({ itemId: item.id, status: nextStatus })}
         >
-          <Ionicons
-            name={isBought ? 'checkbox' : 'square-outline'}
-            size={28}
-            color={isBought ? colors.primary : colors.textSecondary}
-          />
+          <View style={[styles.checkboxCircle, isBought && styles.checkboxCircleChecked]}>
+            {isBought ? <Ionicons name="checkmark" size={18} color={colors.surface} /> : null}
+          </View>
+
           <View style={styles.itemTextGroup}>
-            <Text style={[styles.itemName, isBought && styles.itemNameBought]}>
+            <Text style={[styles.itemName, isBought && styles.itemNameBought]} numberOfLines={2}>
               {item.canonicalProductName}
             </Text>
-            <Text style={styles.itemMeta}>
-              {item.desiredQuantity} {item.desiredUnit}
-            </Text>
-            <View style={styles.prefBadge}>
-              <Text style={styles.prefBadgeText}>{formatPreferenceLabel(item)}</Text>
-            </View>
+            {!isBought ? (
+              <View style={[styles.prefBadge, { backgroundColor: badge.bg }]}>
+                <Text style={[styles.prefBadgeText, { color: badge.fg }]} numberOfLines={1}>
+                  {badge.label}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          style={styles.removeButton}
-          onPress={() => deleteMutation.mutate(item.id)}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
-        </Pressable>
+        <View style={styles.rightColumn}>
+          <View style={styles.qtyPill}>
+            <Text style={styles.qtyPillText}>
+              {item.desiredQuantity} {item.desiredUnit}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remover ${item.canonicalProductName}`}
+            style={styles.removeButton}
+            onPress={() => deleteMutation.mutate(item.id)}
+          >
+            <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -167,6 +213,7 @@ export function ShoppingListDetailScreen({ route }: Props) {
     <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={detailQuery.isRefetching}
@@ -174,11 +221,63 @@ export function ShoppingListDetailScreen({ route }: Props) {
               void detailQuery.refetch();
             }}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
+        {totalCount > 0 ? (
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeader}>
+              <View style={styles.progressTextGroup}>
+                <Text style={styles.progressTitle}>
+                  {boughtCount} de {totalCount} {totalCount === 1 ? 'item' : 'itens'} no carrinho
+                </Text>
+                <Text style={styles.progressSubtitle}>
+                  {remainingCount === 0
+                    ? 'Tudo pronto! Você pegou todos os itens.'
+                    : `Faltam ${remainingCount} ${remainingCount === 1 ? 'item' : 'itens'} para finalizar`}
+                </Text>
+              </View>
+              <View style={styles.progressIconCircle}>
+                <Ionicons name="basket-outline" size={24} color={colors.primary} />
+              </View>
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.actionRow}>
+          <View style={styles.searchShell}>
+            <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Buscar produto..."
+              placeholderTextColor={colors.textMuted}
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            onPress={() => setModalVisible(true)}
+          >
+            <Ionicons name="add" size={20} color={colors.surface} />
+            <Text style={styles.addButtonText}>Adicionar item</Text>
+          </Pressable>
+        </View>
+
         {bannerError ? (
           <View style={styles.errorBox}>
+            <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
             <Text style={styles.errorText}>{bannerError}</Text>
           </View>
         ) : null}
@@ -187,6 +286,7 @@ export function ShoppingListDetailScreen({ route }: Props) {
           <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
         ) : detailQuery.isError ? (
           <View style={styles.errorBox}>
+            <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
             <Text style={styles.errorText}>
               {detailQuery.error instanceof Error
                 ? detailQuery.error.message
@@ -195,44 +295,39 @@ export function ShoppingListDetailScreen({ route }: Props) {
           </View>
         ) : items.length === 0 ? (
           <View style={styles.emptyCard}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="cart-outline" size={32} color={colors.primary} />
+            </View>
             <Text style={styles.emptyTitle}>Sua lista está vazia</Text>
             <Text style={styles.emptyBody}>
-              Toque em "+ Adicionar item" abaixo para incluir produtos e escolher entre o mais barato ou marcas específicas.
+              Toque em "+ Adicionar item" acima para incluir produtos e escolher entre menor preço ou marcas favoritas.
             </Text>
+          </View>
+        ) : filteredItems.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Nenhum item encontrado</Text>
+            <Text style={styles.emptyBody}>Tente buscar por outro nome ou marca.</Text>
           </View>
         ) : (
           <>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>A comprar ({pendingItems.length})</Text>
-              {pendingItems.length === 0 ? (
-                <Text style={styles.sectionEmpty}>Todos os itens já foram comprados!</Text>
-              ) : (
-                pendingItems.map(renderItemCard)
-              )}
-            </View>
+            {pendingItems.length > 0 ? (
+              <View style={styles.section}>
+                {pendingItems.map(renderItemCard)}
+              </View>
+            ) : null}
 
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Comprados ({boughtItems.length})</Text>
-              {boughtItems.length === 0 ? (
-                <Text style={styles.sectionEmpty}>Nenhum item marcado ainda.</Text>
-              ) : (
-                boughtItems.map(renderItemCard)
-              )}
-            </View>
+            {boughtItems.length > 0 ? (
+              <View style={styles.section}>
+                <View style={styles.dividerRow}>
+                  <Text style={styles.dividerTitle}>NO CARRINHO ({boughtItems.length})</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+                {boughtItems.map(renderItemCard)}
+              </View>
+            ) : null}
           </>
         )}
       </ScrollView>
-
-      <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-          onPress={() => setModalVisible(true)}
-        >
-          <Ionicons name="add" size={24} color={colors.surface} />
-          <Text style={styles.addButtonText}>Adicionar item</Text>
-        </Pressable>
-      </View>
 
       <AddListItemModal
         visible={modalVisible}
@@ -251,23 +346,120 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.md,
-    gap: spacing.lg,
-    paddingBottom: 96,
+    gap: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  progressCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm + 4,
+    ...shadows.card,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  progressTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  progressTitle: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.subtitle,
+  },
+  progressSubtitle: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption + 1,
+  },
+  progressIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchShell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 48,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: typography.body,
+    color: colors.text,
+    paddingVertical: 8,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    ...shadows.card,
+  },
+  addButtonText: {
+    color: colors.surface,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
   },
   loader: {
     marginTop: spacing.xl,
   },
   section: {
+    gap: spacing.sm + 2,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
+    marginTop: spacing.xs,
+    marginBottom: 2,
   },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  sectionEmpty: {
+  dividerTitle: {
     color: colors.textSecondary,
-    fontSize: typography.body,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+    letterSpacing: 0.6,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.borderStrong,
   },
   itemCard: {
     flexDirection: 'row',
@@ -275,100 +467,131 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.sm + 4,
+    paddingLeft: spacing.sm + 4,
+    paddingRight: spacing.sm + 2,
     gap: spacing.sm,
+    ...shadows.card,
   },
   itemCardBought: {
-    opacity: 0.72,
+    opacity: 0.68,
+    backgroundColor: '#FCFBFA',
   },
   checkArea: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.sm + 4,
+    minHeight: 52,
+  },
+  checkboxCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  checkboxCircleChecked: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   itemTextGroup: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
   itemName: {
     color: colors.text,
-    fontSize: typography.body,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
+    fontSize: typography.bodyLarge,
   },
   itemNameBought: {
     textDecorationLine: 'line-through',
     color: colors.textSecondary,
-  },
-  itemMeta: {
-    color: colors.textSecondary,
-    fontSize: typography.caption,
+    fontFamily: fonts.medium,
   },
   prefBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.successBackground,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 4,
   },
   prefBadgeText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  rightColumn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  qtyPill: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+  },
+  qtyPillText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption,
   },
   removeButton: {
-    minWidth: 40,
-    minHeight: 40,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: radius.pill,
   },
   emptyCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.xs,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.sm,
+    ...shadows.card,
   },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  emptyBody: {
-    color: colors.textSecondary,
-    fontSize: typography.body,
-    lineHeight: 24,
-  },
-  errorBox: {
-    backgroundColor: colors.errorBackground,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-  },
-  errorText: {
-    color: colors.error,
-    fontSize: typography.body,
-  },
-  footer: {
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    padding: spacing.md,
-  },
-  addButton: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.sm,
-    minHeight: 52,
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addButtonText: {
-    color: colors.surface,
+  emptyTitle: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.subtitle,
+    textAlign: 'center',
+  },
+  emptyBody: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
     fontSize: typography.body,
-    fontWeight: '700',
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderColor: colors.errorBorder,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    padding: spacing.sm + 4,
+  },
+  errorText: {
+    flex: 1,
+    color: colors.error,
+    fontFamily: fonts.semiBold,
+    fontSize: typography.caption + 1,
   },
   pressed: {
     opacity: 0.85,

@@ -1,7 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ListsScreen } from '../screens/ListsScreen';
 import { ShoppingListDetailScreen } from '../screens/ShoppingListDetailScreen';
-import { colors, typography } from '../theme/tokens';
+import { colors, fonts, typography } from '../theme/tokens';
 import type { ListsStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<ListsStackParamList>();
@@ -10,17 +10,21 @@ export function ListsStackNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
+        headerStyle: { backgroundColor: colors.background },
         headerTitleStyle: {
           color: colors.text,
-          fontSize: typography.title,
-          fontWeight: '700',
+          fontFamily: fonts.bold,
+          fontSize: typography.subtitle + 2,
         },
-        headerTintColor: colors.primary,
+        headerTintColor: colors.text,
         headerShadowVisible: false,
       }}
     >
-      <Stack.Screen name="ListsHome" component={ListsScreen} options={{ title: 'Listas' }} />
+      <Stack.Screen
+        name="ListsHome"
+        component={ListsScreen}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen
         name="ListDetail"
         component={ShoppingListDetailScreen}
