@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import {
@@ -14,12 +14,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchApiHealth } from '../api/healthApi';
 import { ApiError } from '../api/httpClient';
 import { updateMyProfile } from '../api/userApi';
 import { useAuth } from '../auth/AuthContext';
 import { BrandMark } from '../components/BrandMark';
-import { env } from '../config/env';
 import {
   findMatchingNeighborhood,
   roundCoordinate,
@@ -113,12 +111,6 @@ export function ProfileScreen() {
     },
   });
 
-  const healthQuery = useQuery({
-    queryKey: ['api-health'],
-    queryFn: fetchApiHealth,
-  });
-
-  const isHealthy = healthQuery.data?.status === 'UP';
   const currentRadiusNum = parseDecimalInput(maxRadiusKm);
   const activeNeighborhood = findMatchingNeighborhood(defaultLatitude, defaultLongitude);
   const hasSavedCoordinates = defaultLatitude !== null && defaultLongitude !== null;
@@ -454,50 +446,6 @@ export function ProfileScreen() {
         <Text style={styles.sectionLabel}>Conta & Sistema</Text>
         <View style={styles.card}>
           <View style={styles.infoRow}>
-            <View style={styles.infoIconCircle}>
-              <Ionicons name="server-outline" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.infoTextGroup}>
-              <Text style={styles.infoTitle}>Conexão com a API</Text>
-              <Text style={styles.caption} numberOfLines={1}>
-                {env.apiBaseUrl}
-              </Text>
-            </View>
-            {healthQuery.isLoading || healthQuery.isFetching ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <View
-                style={[
-                  styles.statusPill,
-                  isHealthy ? styles.successBadge : styles.errorBadge,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusPillText,
-                    isHealthy ? styles.successText : styles.errorText,
-                  ]}
-                >
-                  {isHealthy ? 'Online' : 'Offline'}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
-            onPress={() => {
-              void healthQuery.refetch();
-            }}
-          >
-            <Ionicons name="refresh-outline" size={18} color={colors.primary} />
-            <Text style={styles.secondaryButtonText}>Testar conexão</Text>
-          </Pressable>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
             <View style={styles.infoIconNeutral}>
               <Ionicons name="information-circle-outline" size={20} color={colors.textSecondary} />
             </View>
@@ -762,14 +710,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm + 2,
   },
-  infoIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   infoIconNeutral: {
     width: 40,
     height: 40,
@@ -778,24 +718,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoTextGroup: {
-    flex: 1,
-    gap: 1,
-  },
   infoTitle: {
     flex: 1,
     color: colors.text,
     fontFamily: fonts.bold,
     fontSize: typography.body,
-  },
-  statusPill: {
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-  },
-  statusPillText: {
-    fontFamily: fonts.bold,
-    fontSize: typography.micro,
   },
   versionPill: {
     backgroundColor: colors.surfaceMuted,
@@ -807,22 +734,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontFamily: fonts.bold,
     fontSize: typography.micro,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: colors.background,
-    borderColor: colors.primaryMuted,
-    borderWidth: 1.5,
-    borderRadius: radius.md,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    color: colors.primary,
-    fontFamily: fonts.bold,
-    fontSize: typography.body,
   },
   logoutButton: {
     flexDirection: 'row',
