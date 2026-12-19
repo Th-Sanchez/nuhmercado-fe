@@ -45,9 +45,11 @@ function getSourceLabel(source: PriceSource): string {
       return 'Notinha';
     case 'MANUAL':
       return 'Manual';
-    case 'API':
+    case 'FLYER_OCR':
+      return 'Encarte';
+    case 'EXTERNAL_API':
     default:
-      return 'Mercado';
+      return 'API';
   }
 }
 

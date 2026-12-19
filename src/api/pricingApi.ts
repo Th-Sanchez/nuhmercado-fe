@@ -3,7 +3,7 @@ import { httpClient } from './httpClient';
 import type { PreferenceMode } from './shoppingListApi';
 
 export type PriceFreshness = 'HIGH' | 'MEDIUM' | 'LOW' | 'EXPIRED';
-export type PriceSource = 'RECEIPT_SCAN' | 'MANUAL' | 'API';
+export type PriceSource = 'RECEIPT_SCAN' | 'MANUAL' | 'FLYER_OCR' | 'EXTERNAL_API';
 export type BasketItemPricingStatus = 'MATCHED' | 'ESTIMATED' | 'UNAVAILABLE';
 
 export interface OptimizedItemBreakdown {

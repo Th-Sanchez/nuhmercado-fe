@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  confirmFlyer,
+  type ConfirmFlyerPayload,
+  type ConfirmFlyerResponse,
+  type FlyerDetail,
+  scanFlyer,
+} from '../api/flyerApi';
 import { ApiError } from '../api/httpClient';
 import {
   confirmReceipt,
@@ -20,22 +28,42 @@ import {
   scanReceipt,
   undoReceiptListCheck,
 } from '../api/receiptApi';
+import { fetchStores } from '../api/storeApi';
+import { FlyerReviewView } from '../components/FlyerReviewView';
 import { ReceiptReviewView } from '../components/ReceiptReviewView';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
+type ScanMode = 'receipt' | 'flyer';
 type FlowStep = 'capture' | 'processing' | 'review' | 'summary';
 
 export function ScanScreen() {
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
 
+  const [scanMode, setScanMode] = useState<ScanMode>('receipt');
   const [step, setStep] = useState<FlowStep>('capture');
   const [qrCodeRaw, setQrCodeRaw] = useState<string | null>(null);
   const [scannedReceipt, setScannedReceipt] = useState<ReceiptDetail | null>(null);
   const [summary, setSummary] = useState<ConfirmReceiptResponse | null>(null);
+  const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const [scannedFlyer, setScannedFlyer] = useState<FlyerDetail | null>(null);
+  const [flyerSummary, setFlyerSummary] = useState<ConfirmFlyerResponse | null>(null);
   const [undone, setUndone] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const storesQuery = useQuery({
+    queryKey: ['stores'],
+    queryFn: () => fetchStores(),
+    enabled: scanMode === 'flyer',
+  });
+
+  useEffect(() => {
+    if (scanMode === 'flyer' && !selectedStoreId && storesQuery.data && storesQuery.data.length > 0) {
+      setSelectedStoreId(storesQuery.data[0].id);
+    }
+  }, [scanMode, selectedStoreId, storesQuery.data]);
 
   const scanMutation = useMutation({
     mutationFn: scanReceipt,
@@ -67,9 +95,45 @@ export function ScanScreen() {
       void queryClient.invalidateQueries({ queryKey: ['history'] });
       void queryClient.invalidateQueries({ queryKey: ['receipt-history'] });
       void queryClient.invalidateQueries({ queryKey: ['monthly-spending'] });
+      void queryClient.invalidateQueries({ queryKey: ['optimize-list'] });
+      void queryClient.invalidateQueries({ queryKey: ['product-offers'] });
     },
     onError: (error) => {
       setErrorMessage(error instanceof ApiError ? error.message : 'Falha ao confirmar a notinha.');
+    },
+  });
+
+  const scanFlyerMutation = useMutation({
+    mutationFn: scanFlyer,
+    onSuccess: (detail) => {
+      setScannedFlyer(detail);
+      setErrorMessage(null);
+      setStep('review');
+    },
+    onError: (error) => {
+      setStep('capture');
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.message
+          : 'Não foi possível ler o encarte de ofertas. Tente novamente.'
+      );
+    },
+  });
+
+  const confirmFlyerMutation = useMutation({
+    mutationFn: ({ flyerId, payload }: { flyerId: string; payload: ConfirmFlyerPayload }) =>
+      confirmFlyer(flyerId, payload),
+    onSuccess: (response) => {
+      setFlyerSummary(response);
+      setErrorMessage(null);
+      setStep('summary');
+      void queryClient.invalidateQueries({ queryKey: ['optimize-list'] });
+      void queryClient.invalidateQueries({ queryKey: ['product-offers'] });
+    },
+    onError: (error) => {
+      setErrorMessage(
+        error instanceof ApiError ? error.message : 'Falha ao publicar as ofertas do encarte.'
+      );
     },
   });
 
@@ -98,8 +162,35 @@ export function ScanScreen() {
     setQrCodeRaw(null);
     setScannedReceipt(null);
     setSummary(null);
+    setScannedFlyer(null);
+    setFlyerSummary(null);
     setUndone(false);
     setErrorMessage(null);
+  }
+
+  function dispatchImage(imageUri: string, mimeType: string, fileName: string) {
+    if (scanMode === 'flyer') {
+      if (!selectedStoreId) {
+        setErrorMessage('Selecione o mercado do encarte antes de fotografar.');
+        return;
+      }
+      setStep('processing');
+      scanFlyerMutation.mutate({
+        imageUri,
+        mimeType,
+        fileName,
+        storeId: selectedStoreId,
+      });
+      return;
+    }
+
+    setStep('processing');
+    scanMutation.mutate({
+      imageUri,
+      mimeType,
+      fileName,
+      qrCodeRaw,
+    });
   }
 
   async function handleTakePhoto() {
@@ -113,13 +204,11 @@ export function ScanScreen() {
         setErrorMessage('Não foi possível capturar a foto.');
         return;
       }
-      setStep('processing');
-      scanMutation.mutate({
-        imageUri: photo.uri,
-        mimeType: 'image/jpeg',
-        fileName: 'receipt.jpg',
-        qrCodeRaw,
-      });
+      dispatchImage(
+        photo.uri,
+        'image/jpeg',
+        scanMode === 'flyer' ? 'flyer.jpg' : 'receipt.jpg'
+      );
     } catch {
       setErrorMessage('Erro ao tirar a foto. Tente novamente.');
       setStep('capture');
@@ -136,13 +225,11 @@ export function ScanScreen() {
     }
     const asset = result.assets[0];
     setErrorMessage(null);
-    setStep('processing');
-    scanMutation.mutate({
-      imageUri: asset.uri,
-      mimeType: asset.mimeType ?? 'image/jpeg',
-      fileName: asset.fileName ?? 'receipt.jpg',
-      qrCodeRaw,
-    });
+    dispatchImage(
+      asset.uri,
+      asset.mimeType ?? 'image/jpeg',
+      asset.fileName ?? (scanMode === 'flyer' ? 'flyer.jpg' : 'receipt.jpg')
+    );
   }
 
   if (step === 'processing') {
@@ -151,11 +238,59 @@ export function ScanScreen() {
         <View style={styles.processingIcon}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-        <Text style={styles.title}>Lendo sua notinha...</Text>
+        <Text style={styles.title}>
+          {scanMode === 'flyer' ? 'Lendo o encarte...' : 'Lendo sua notinha...'}
+        </Text>
         <Text style={styles.bodyCentered}>
-          Estamos extraindo os itens, preços e comparando com o catálogo do mercado.
+          {scanMode === 'flyer'
+            ? 'Extraindo as ofertas promocionais para revisão rápida.'
+            : 'Estamos extraindo os itens, preços e comparando com o catálogo do mercado.'}
         </Text>
       </View>
+    );
+  }
+
+  if (step === 'review' && scanMode === 'flyer' && scannedFlyer) {
+    return (
+      <FlyerReviewView
+        flyer={scannedFlyer}
+        isConfirming={confirmFlyerMutation.isPending}
+        errorMessage={errorMessage}
+        onCancel={resetFlow}
+        onConfirm={(payload) =>
+          confirmFlyerMutation.mutate({ flyerId: scannedFlyer.id, payload })
+        }
+      />
+    );
+  }
+
+  if (step === 'summary' && scanMode === 'flyer' && flyerSummary) {
+    return (
+      <ScrollView contentContainerStyle={styles.summaryContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.heroSuccessCard}>
+          <View style={styles.heroDecorCircle} />
+          <View style={styles.successIconBadge}>
+            <Ionicons name="pricetags" size={26} color={colors.primary} />
+          </View>
+          <Text style={styles.heroTitle}>Encarte publicado!</Text>
+          <Text style={styles.heroBody}>
+            {flyerSummary.priceObservationsCreated} oferta(s) promocional(is) enviada(s) para{' '}
+            {flyerSummary.flyer.storeName}.
+          </Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.subtitle}>Base comunitária atualizada</Text>
+          <Text style={styles.body}>
+            As promoções já estão disponíveis no comparador por produto e no ranking de onde compensa comprar em São Caetano do Sul.
+          </Text>
+        </View>
+
+        <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={resetFlow}>
+          <Ionicons name="scan-outline" size={20} color={colors.surface} />
+          <Text style={styles.primaryButtonText}>Escanear novamente</Text>
+        </Pressable>
+      </ScrollView>
     );
   }
 
@@ -264,7 +399,84 @@ export function ScanScreen() {
   }
 
   return (
-    <View style={styles.captureContainer}>
+    <View
+      style={[
+        styles.captureContainer,
+        { paddingTop: Math.max(insets.top + spacing.xs, spacing.sm) },
+      ]}
+    >
+      <View style={styles.modeToggleRow}>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.modePill, scanMode === 'receipt' && styles.modePillActive]}
+          onPress={() => {
+            setScanMode('receipt');
+            setErrorMessage(null);
+          }}
+        >
+          <Ionicons
+            name="receipt-outline"
+            size={16}
+            color={scanMode === 'receipt' ? colors.surface : colors.textSecondary}
+          />
+          <Text
+            style={[
+              styles.modePillText,
+              scanMode === 'receipt' && styles.modePillTextActive,
+            ]}
+          >
+            Notinha fiscal
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.modePill, scanMode === 'flyer' && styles.modePillActive]}
+          onPress={() => {
+            setScanMode('flyer');
+            setErrorMessage(null);
+          }}
+        >
+          <Ionicons
+            name="pricetags-outline"
+            size={16}
+            color={scanMode === 'flyer' ? colors.surface : colors.textSecondary}
+          />
+          <Text
+            style={[
+              styles.modePillText,
+              scanMode === 'flyer' && styles.modePillTextActive,
+            ]}
+          >
+            Encarte de ofertas
+          </Text>
+        </Pressable>
+      </View>
+
+      {scanMode === 'flyer' ? (
+        <View style={styles.storePickerWrapper}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.storePickerContent}
+          >
+            {(storesQuery.data ?? []).map((store) => {
+              const active = selectedStoreId === store.id;
+              return (
+                <Pressable
+                  key={store.id}
+                  style={[styles.storeChip, active && styles.storeChipActive]}
+                  onPress={() => setSelectedStoreId(store.id)}
+                >
+                  <Text style={[styles.storeChipText, active && styles.storeChipTextActive]}>
+                    {store.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {errorMessage ? (
         <View style={styles.errorBanner}>
           <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
@@ -309,7 +521,7 @@ export function ScanScreen() {
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
               onBarcodeScanned={
-                qrCodeRaw
+                scanMode === 'flyer' || qrCodeRaw
                   ? undefined
                   : (event) => {
                       if (event.data) {
@@ -320,20 +532,28 @@ export function ScanScreen() {
             />
             <View style={styles.overlay}>
               <Ionicons
-                name={qrCodeRaw ? 'checkmark-circle' : 'qr-code-outline'}
+                name={
+                  scanMode === 'flyer'
+                    ? 'pricetags-outline'
+                    : qrCodeRaw
+                      ? 'checkmark-circle'
+                      : 'qr-code-outline'
+                }
                 size={18}
-                color={qrCodeRaw ? colors.accent : colors.surface}
+                color={qrCodeRaw && scanMode === 'receipt' ? colors.accent : colors.surface}
               />
               <Text style={styles.overlayHint}>
-                {qrCodeRaw
-                  ? 'QR Code lido! Agora tire uma foto nítida do cupom inteiro.'
-                  : 'Aponte para o QR Code (opcional) e fotografe o cupom com boa luz.'}
+                {scanMode === 'flyer'
+                  ? 'Fotografe o encarte de ofertas com preços bem visíveis.'
+                  : qrCodeRaw
+                    ? 'QR Code lido! Agora tire uma foto nítida do cupom inteiro.'
+                    : 'Aponte para o QR Code (opcional) e fotografe o cupom com boa luz.'}
               </Text>
             </View>
           </View>
 
           <View style={styles.controls}>
-            {qrCodeRaw ? (
+            {scanMode === 'receipt' && qrCodeRaw ? (
               <View style={styles.qrBadge}>
                 <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
                 <Text style={styles.qrBadgeText}>QR Code capturado com sucesso</Text>
@@ -349,7 +569,9 @@ export function ScanScreen() {
               onPress={() => void handleTakePhoto()}
             >
               <Ionicons name="camera" size={20} color={colors.surface} />
-              <Text style={styles.primaryButtonText}>Tirar foto da notinha</Text>
+              <Text style={styles.primaryButtonText}>
+                {scanMode === 'flyer' ? 'Tirar foto do encarte' : 'Tirar foto da notinha'}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -371,6 +593,65 @@ const styles = StyleSheet.create({
   captureContainer: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  modePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 42,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+  },
+  modePillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  modePillText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  modePillTextActive: {
+    color: colors.surface,
+  },
+  storePickerWrapper: {
+    paddingBottom: spacing.xs,
+  },
+  storePickerContent: {
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs + 2,
+  },
+  storeChip: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storeChipActive: {
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondary,
+  },
+  storeChipText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  storeChipTextActive: {
+    color: colors.secondaryDark,
   },
   cameraWrapper: {
     flex: 1,
