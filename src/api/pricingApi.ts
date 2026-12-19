@@ -52,6 +52,40 @@ export interface StoreOptimizationOption {
   items: OptimizedItemBreakdown[];
 }
 
+export interface SplitStoreStop {
+  stopOrder: number;
+  storeId: string;
+  storeName: string;
+  chainName: string | null;
+  address: string;
+  city: string;
+  itemsCount: number;
+  matchedItemsCount: number;
+  estimatedItemsCount: number;
+  unavailableItemsCount: number;
+  itemsSubtotal: number;
+  items: OptimizedItemBreakdown[];
+}
+
+export interface SplitOptimizationOption {
+  stops: SplitStoreStop[];
+  totalRouteDistanceKm: number | null;
+  estimatedTotalMinutes: number | null;
+  itemsSubtotal: number;
+  travelCost: number;
+  timeCost: number;
+  secondStopPenalty: number;
+  effectiveCost: number;
+  savingsVsBestSingleStore: number;
+  minSplitSavingsThreshold: number;
+  recommended: boolean;
+  totalPendingItems: number;
+  matchedItemsCount: number;
+  estimatedItemsCount: number;
+  unavailableItemsCount: number;
+  coveragePercent: number;
+}
+
 export interface OptimizeListResponse {
   shoppingListId: string;
   shoppingListName: string;
@@ -66,6 +100,8 @@ export interface OptimizeListResponse {
   bestStore: StoreOptimizationOption | null;
   eligibleStores: StoreOptimizationOption[];
   insufficientCoverageStores: StoreOptimizationOption[];
+  minSplitSavings: number;
+  bestSplitOption: SplitOptimizationOption | null;
 }
 
 export interface OptimizeListParams {
@@ -74,6 +110,8 @@ export interface OptimizeListParams {
   maxRadiusKm?: number;
   costPerKm?: number;
   timePenaltyPerMin?: number;
+  minSplitSavings?: number;
+  secondStopPenalty?: number;
 }
 
 export interface PriceOffer {
@@ -132,6 +170,12 @@ export function optimizeShoppingList(
   }
   if (params?.timePenaltyPerMin !== undefined) {
     query.set('timePenaltyPerMin', String(params.timePenaltyPerMin));
+  }
+  if (params?.minSplitSavings !== undefined) {
+    query.set('minSplitSavings', String(params.minSplitSavings));
+  }
+  if (params?.secondStopPenalty !== undefined) {
+    query.set('secondStopPenalty', String(params.secondStopPenalty));
   }
   const suffix = query.toString();
   return httpClient.get<OptimizeListResponse>(

@@ -18,6 +18,7 @@ import {
   type StoreOptimizationOption,
 } from '../api/pricingApi';
 import { useAuth } from '../auth/AuthContext';
+import { SplitPlanDetailModal } from '../components/SplitPlanDetailModal';
 import { StoreBasketDetailModal } from '../components/StoreBasketDetailModal';
 import {
   findMatchingNeighborhood,
@@ -60,6 +61,7 @@ export function OptimizeListScreen({ route }: Props) {
   const { listId, listName } = route.params;
   const { user } = useAuth();
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const [splitModalVisible, setSplitModalVisible] = useState(false);
   const [originMode, setOriginMode] = useState<'saved' | 'gps'>('saved');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -385,6 +387,91 @@ export function OptimizeListScreen({ route }: Props) {
               </View>
             )}
 
+            {data?.bestSplitOption && bestStore ? (
+              data.bestSplitOption.recommended ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver compra dividida em 2 mercados"
+                  style={({ pressed }) => [styles.splitCardRecommended, pressed && styles.pressed]}
+                  onPress={() => setSplitModalVisible(true)}
+                >
+                  <View style={styles.splitHeaderRow}>
+                    <View style={styles.splitBadgeRecommended}>
+                      <Ionicons name="git-branch-outline" size={14} color={colors.tertiary} />
+                      <Text style={styles.splitBadgeRecommendedText}>
+                        Compensa dividir • 2 mercados
+                      </Text>
+                    </View>
+                    {formatDistance(data.bestSplitOption.totalRouteDistanceKm) ? (
+                      <Text style={styles.splitDistanceMeta}>
+                        {formatDistance(data.bestSplitOption.totalRouteDistanceKm)}
+                        {data.bestSplitOption.estimatedTotalMinutes !== null
+                          ? ` • ~${data.bestSplitOption.estimatedTotalMinutes} min`
+                          : ''}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.splitCompareRow}>
+                    <View style={styles.splitCompareCol}>
+                      <Text style={styles.splitCompareLabel}>1 mercado</Text>
+                      <Text style={styles.splitCompareMuted}>
+                        {formatCurrency(bestStore.effectiveCost)}
+                      </Text>
+                    </View>
+                    <Ionicons name="arrow-forward" size={18} color={colors.textMuted} />
+                    <View style={styles.splitCompareCol}>
+                      <Text style={styles.splitCompareLabelActive}>2 mercados</Text>
+                      <Text style={styles.splitCompareValue}>
+                        {formatCurrency(data.bestSplitOption.effectiveCost)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.splitSavingsPill}>
+                    <Ionicons name="trending-down-outline" size={15} color={colors.primaryDark} />
+                    <Text style={styles.splitSavingsText}>
+                      Economia líquida de{' '}
+                      {formatCurrency(data.bestSplitOption.savingsVsBestSingleStore)}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.splitRouteNames} numberOfLines={1}>
+                    {data.bestSplitOption.stops.map((s) => s.storeName).join(' → ')}
+                  </Text>
+
+                  <View style={styles.splitFooter}>
+                    <Text style={styles.splitFooterText}>Ver lista dividida por parada</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.tertiary} />
+                  </View>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver comparativo com 2 mercados"
+                  style={({ pressed }) => [styles.splitCardNeutral, pressed && styles.pressed]}
+                  onPress={() => setSplitModalVisible(true)}
+                >
+                  <View style={styles.splitNeutralIcon}>
+                    <Ionicons name="checkmark-circle-outline" size={20} color={colors.primary} />
+                  </View>
+                  <View style={styles.splitNeutralTextGroup}>
+                    <Text style={styles.splitNeutralTitle}>1 mercado único compensa mais</Text>
+                    <Text style={styles.splitNeutralBody}>
+                      {data.bestSplitOption.savingsVsBestSingleStore > 0
+                        ? `Dividir economizaria ${formatCurrency(
+                            data.bestSplitOption.savingsVsBestSingleStore
+                          )}, abaixo do seu mínimo de ${formatCurrency(
+                            data.bestSplitOption.minSplitSavingsThreshold
+                          )}.`
+                        : 'Dividir em 2 mercados sairia mais caro considerando o deslocamento.'}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                </Pressable>
+              )
+            ) : null}
+
             {otherEligibleStores.length > 0 ? (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Outras opções</Text>
@@ -502,6 +589,13 @@ export function OptimizeListScreen({ route }: Props) {
         onPriceRecorded={() => {
           void optimizeQuery.refetch();
         }}
+      />
+
+      <SplitPlanDetailModal
+        visible={splitModalVisible}
+        split={data?.bestSplitOption ?? null}
+        bestSingleStore={bestStore}
+        onClose={() => setSplitModalVisible(false)}
       />
     </View>
   );
@@ -752,6 +846,140 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontFamily: fonts.bold,
     fontSize: typography.caption,
+  },
+  splitCardRecommended: {
+    backgroundColor: colors.surface,
+    borderColor: colors.tertiary,
+    borderWidth: 1.5,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+    ...shadows.card,
+  },
+  splitHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  splitBadgeRecommended: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.tertiarySoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
+  },
+  splitBadgeRecommendedText: {
+    color: colors.tertiary,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.micro,
+  },
+  splitDistanceMeta: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  splitCompareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  splitCompareCol: {
+    flex: 1,
+    gap: 1,
+  },
+  splitCompareLabel: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  splitCompareLabelActive: {
+    color: colors.tertiary,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  splitCompareMuted: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.title - 2,
+  },
+  splitCompareValue: {
+    color: colors.tertiary,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.title - 2,
+  },
+  splitSavingsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 6,
+  },
+  splitSavingsText: {
+    color: colors.primaryDark,
+    fontFamily: fonts.bold,
+    fontSize: typography.micro,
+  },
+  splitRouteNames: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+  },
+  splitFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  splitFooterText: {
+    color: colors.tertiary,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
+  },
+  splitCardNeutral: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    ...shadows.card,
+  },
+  splitNeutralIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitNeutralTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  splitNeutralTitle: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  splitNeutralBody: {
+    color: colors.textSecondary,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+    lineHeight: 18,
   },
   section: {
     gap: spacing.sm,
