@@ -58,6 +58,13 @@ function formatCoverageLabel(store: StoreOptimizationOption): string {
   return base;
 }
 
+const MIN_RATING_OPTIONS: readonly { label: string; value: number | null }[] = [
+  { label: 'Qualquer nota', value: null },
+  { label: '★ 3,5+', value: 3.5 },
+  { label: '★ 4,0+', value: 4.0 },
+  { label: '★ 4,5+', value: 4.5 },
+];
+
 export function OptimizeListScreen({ route }: Props) {
   const { listId, listName } = route.params;
   const { user } = useAuth();
@@ -68,6 +75,7 @@ export function OptimizeListScreen({ route }: Props) {
     name: string;
   } | null>(null);
   const [originMode, setOriginMode] = useState<'saved' | 'gps'>('saved');
+  const [minRating, setMinRating] = useState<number | null>(null);
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
@@ -77,10 +85,13 @@ export function OptimizeListScreen({ route }: Props) {
     user?.defaultLongitude
   );
 
-  const activeParams =
-    originMode === 'gps' && gpsCoords
+  const activeParams = {
+    ...(originMode === 'gps' && gpsCoords
       ? { lat: gpsCoords.lat, lng: gpsCoords.lng }
-      : undefined;
+      : {}),
+    ...(minRating !== null ? { minRating } : {}),
+  };
+  const hasParams = Object.keys(activeParams).length > 0;
 
   const originKey =
     originMode === 'gps' && gpsCoords
@@ -88,8 +99,8 @@ export function OptimizeListScreen({ route }: Props) {
       : `saved:${user?.defaultLatitude ?? 'none'}:${user?.defaultLongitude ?? 'none'}`;
 
   const optimizeQuery = useQuery({
-    queryKey: ['optimize-list', listId, originKey],
-    queryFn: () => optimizeShoppingList(listId, activeParams),
+    queryKey: ['optimize-list', listId, originKey, minRating ?? 'any'],
+    queryFn: () => optimizeShoppingList(listId, hasParams ? activeParams : undefined),
   });
 
   async function handleSelectGps() {
@@ -236,6 +247,30 @@ export function OptimizeListScreen({ route }: Props) {
             </Text>
           </Pressable>
         </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.ratingFilterRow}
+        >
+          {MIN_RATING_OPTIONS.map((option) => {
+            const active = minRating === option.value;
+            return (
+              <Pressable
+                key={option.label}
+                accessibilityRole="button"
+                style={[styles.ratingChip, active && styles.ratingChipActive]}
+                onPress={() => setMinRating(option.value)}
+              >
+                <Text
+                  style={[styles.ratingChipText, active && styles.ratingChipTextActive]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {gpsError ? (
           <View style={styles.gpsWarningBanner}>
@@ -393,12 +428,31 @@ export function OptimizeListScreen({ route }: Props) {
             ) : (
               <View style={styles.emptyCard}>
                 <View style={styles.emptyIconCircle}>
-                  <Ionicons name="pricetags-outline" size={32} color={colors.secondary} />
+                  <Ionicons
+                    name={minRating !== null ? 'star-outline' : 'pricetags-outline'}
+                    size={32}
+                    color={colors.secondary}
+                  />
                 </View>
-                <Text style={styles.emptyTitle}>Ainda faltam preços recentes</Text>
-                <Text style={styles.emptyBody}>
-                  Nenhum mercado atingiu 50% de cobertura para esta lista. Escaneie uma notinha fiscal ou informe preços manualmente para comparar.
+                <Text style={styles.emptyTitle}>
+                  {minRating !== null
+                    ? `Nenhum mercado atingiu nota ★ ${minRating.toFixed(1).replace('.', ',')}+`
+                    : 'Ainda faltam preços recentes'}
                 </Text>
+                <Text style={styles.emptyBody}>
+                  {minRating !== null
+                    ? 'Tente reduzir ou remover o filtro de nota mínima para ver os mercados disponíveis.'
+                    : 'Nenhum mercado atingiu 50% de cobertura para esta lista. Escaneie uma notinha fiscal ou informe preços manualmente para comparar.'}
+                </Text>
+                {minRating !== null ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.retryButton}
+                    onPress={() => setMinRating(null)}
+                  >
+                    <Text style={styles.retryButtonText}>Remover filtro de nota</Text>
+                  </Pressable>
+                ) : null}
               </View>
             )}
 
@@ -685,6 +739,33 @@ const styles = StyleSheet.create({
   },
   originPillTextActive: {
     color: colors.surface,
+  },
+  ratingFilterRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    paddingVertical: 2,
+  },
+  ratingChip: {
+    minHeight: 38,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ratingChipActive: {
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondary,
+  },
+  ratingChipText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption,
+  },
+  ratingChipTextActive: {
+    color: colors.secondaryDark,
   },
   gpsWarningBanner: {
     flexDirection: 'row',

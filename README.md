@@ -4,16 +4,17 @@ Aplicativo mobile nativo do **NuhMercado** em **React Native (Expo + TypeScript)
 
 ## Estrutura Principal
 
-- `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `historyApi`, `pricingApi`, `flyerApi`, `insightsApi`, `healthApi`).
+- `src/api/` — Cliente HTTP tipado (`httpClient` com JSON, `FormData` e renovação automática de JWT via refresh token), armazenamento seguro (`secureStorage` / `tokenStore`) e funções de API (`authApi`, `userApi`, `storeApi`, `storeReviewApi`, `catalogApi`, `shoppingListApi`, `receiptApi`, `historyApi`, `pricingApi`, `flyerApi`, `insightsApi`, `healthApi`).
 - `src/auth/` — `AuthContext` gerenciando sessão persistida com `expo-secure-store` e logout automático em caso de sessão inválida.
-- `src/components/` — Componentes reutilizáveis (`BrandMark`, `AddListItemModal`, `ReceiptReviewView`, `FlyerReviewView`, `StoreBasketDetailModal`, `SplitPlanDetailModal`, `ProductOffersModal`, `BarcodeScannerModal`, `QuickVariantRegisterModal`).
+- `src/components/` — Componentes reutilizáveis (`BrandMark`, `AddListItemModal`, `ReceiptReviewView`, `FlyerReviewView`, `StoreBasketDetailModal`, `StoreReviewsModal`, `SplitPlanDetailModal`, `ProductOffersModal`, `BarcodeScannerModal`, `QuickVariantRegisterModal`).
 - `src/config/env.ts` — Variáveis de ambiente (`EXPO_PUBLIC_API_URL`).
 - `src/constants/` — Presets geográficos de São Caetano do Sul (`scsNeighborhoods.ts`: Centro, Santa Paula, Barcelona, Santo Antônio, Fundação e Olímpico).
 - `src/navigation/` — Stack de autenticação (`Login`, `Cadastro`), stack de listas (`ListsHome`, `ListDetail`, `OptimizeList`) e abas protegidas com tab bar customizada em pílula (`Listas`, `Escanear`, `Histórico` e `Perfil`).
 - `src/providers/` — `QueryProvider` do TanStack Query.
 - `src/screens/` — Telas do app com o Design System **NuhMercado Fresh Market**:
   - **Listas & Despensa:** *optimistic updates*, busca rápida, chips *"Hora de repor?"* e scanner de código de barras EAN (`BarcodeScannerModal`) com cadastro rápido pré-preenchido via Open Food Facts (`QuickVariantRegisterModal`).
-  - **Otimizador ("Onde comprar?"):** ranking de melhor mercado único + comparativo **"1 Mercado vs. 2 Mercados"** (`SplitPlanDetailModal`), toggle de endereço salvo/GPS (`expo-location`), detalhamento item-a-item com frescor e preço manual rápido.
+  - **Otimizador ("Onde comprar?"):** ranking de melhor mercado único + comparativo **"1 Mercado vs. 2 Mercados"** (`SplitPlanDetailModal`), selo e filtro de nota mínima (`minRating`: `Qualquer nota`, `★ 3,5+`, `★ 4,0+`, `★ 4,5+`), toggle de endereço salvo/GPS (`expo-location`), detalhamento item-a-item com frescor e preço manual rápido.
+  - **Avaliações de Mercados:** `StoreReviewsModal` com médias dos 4 critérios (limpeza, infraestrutura, qualidade e atendimento/caixa), comentários da comunidade e atalho pós-compra após confirmar uma notinha.
   - **Escanear:** seletor **"Notinha fiscal"** (com desfazer baixa automática) e **"Encarte de ofertas"** (`FlyerReviewView` para publicação em lote de promoções).
   - **Histórico:** resumo mensal, variação de preços, alertas de preço-alvo atingidos e comparador rápido por produto (`ProductOffersModal`) com botão *"Avise-me se baixar"*.
   - **Perfil:** preferências de custo/km, tempo/min, economia mínima (`minSplitSavings`), raio e bairros de SCS / GPS opcional.
