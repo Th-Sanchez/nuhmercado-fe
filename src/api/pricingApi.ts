@@ -49,6 +49,8 @@ export interface StoreOptimizationOption {
   unavailableItemsCount: number;
   coveragePercent: number;
   eligible: boolean;
+  averageRating?: number | null;
+  ratingsCount?: number;
   items: OptimizedItemBreakdown[];
 }
 
@@ -64,6 +66,8 @@ export interface SplitStoreStop {
   estimatedItemsCount: number;
   unavailableItemsCount: number;
   itemsSubtotal: number;
+  averageRating?: number | null;
+  ratingsCount?: number;
   items: OptimizedItemBreakdown[];
 }
 
@@ -101,6 +105,7 @@ export interface OptimizeListResponse {
   eligibleStores: StoreOptimizationOption[];
   insufficientCoverageStores: StoreOptimizationOption[];
   minSplitSavings: number;
+  minRating?: number | null;
   bestSplitOption: SplitOptimizationOption | null;
 }
 
@@ -112,6 +117,7 @@ export interface OptimizeListParams {
   timePenaltyPerMin?: number;
   minSplitSavings?: number;
   secondStopPenalty?: number;
+  minRating?: number;
 }
 
 export interface PriceOffer {
@@ -176,6 +182,9 @@ export function optimizeShoppingList(
   }
   if (params?.secondStopPenalty !== undefined) {
     query.set('secondStopPenalty', String(params.secondStopPenalty));
+  }
+  if (params?.minRating !== undefined) {
+    query.set('minRating', String(params.minRating));
   }
   const suffix = query.toString();
   return httpClient.get<OptimizeListResponse>(

@@ -28,6 +28,7 @@ interface StoreBasketDetailModalProps {
   visible: boolean;
   store: StoreOptimizationOption | null;
   onClose: () => void;
+  onOpenReviews?: (storeId: string, storeName: string) => void;
   onPriceRecorded?: () => void;
 }
 
@@ -115,6 +116,7 @@ export function StoreBasketDetailModal({
   visible,
   store,
   onClose,
+  onOpenReviews,
   onPriceRecorded,
 }: StoreBasketDetailModalProps) {
   const queryClient = useQueryClient();
@@ -424,6 +426,24 @@ export function StoreBasketDetailModal({
                 </View>
               </View>
 
+              {onOpenReviews ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.reviewBannerButton, pressed && styles.pressed]}
+                  onPress={() => onOpenReviews(store.storeId, store.storeName)}
+                >
+                  <Ionicons name="star" size={16} color={colors.secondary} />
+                  <Text style={styles.reviewBannerText}>
+                    {store.ratingsCount && store.averageRating !== null && store.averageRating !== undefined
+                      ? `${store.averageRating.toFixed(1).replace('.', ',')} (${store.ratingsCount} ${
+                          store.ratingsCount === 1 ? 'avaliação' : 'avaliações'
+                        }) • Ver ou avaliar`
+                      : 'Avaliar este mercado'}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.secondaryDark} />
+                </Pressable>
+              ) : null}
+
               {successMessage ? (
                 <View style={styles.successBox}>
                   <Ionicons name="checkmark-circle-outline" size={18} color={colors.primary} />
@@ -620,6 +640,23 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fonts.extraBold,
     fontSize: typography.title - 2,
+  },
+  reviewBannerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondaryBorder,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+  },
+  reviewBannerText: {
+    flex: 1,
+    color: colors.secondaryDark,
+    fontFamily: fonts.bold,
+    fontSize: typography.caption + 1,
   },
   itemsSectionTitle: {
     color: colors.text,

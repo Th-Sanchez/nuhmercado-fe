@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { SplitPlanDetailModal } from '../components/SplitPlanDetailModal';
 import { StoreBasketDetailModal } from '../components/StoreBasketDetailModal';
+import { StoreReviewsModal } from '../components/StoreReviewsModal';
 import {
   findMatchingNeighborhood,
   roundCoordinate,
@@ -62,6 +63,10 @@ export function OptimizeListScreen({ route }: Props) {
   const { user } = useAuth();
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [splitModalVisible, setSplitModalVisible] = useState(false);
+  const [reviewTargetStore, setReviewTargetStore] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [originMode, setOriginMode] = useState<'saved' | 'gps'>('saved');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -313,10 +318,20 @@ export function OptimizeListScreen({ route }: Props) {
                 </View>
 
                 <Text style={styles.heroStoreName}>{bestStore.storeName}</Text>
-                <Text style={styles.heroStoreMeta} numberOfLines={2}>
-                  {bestStore.chainName ? `${bestStore.chainName} • ` : ''}
-                  {bestStore.address}
-                </Text>
+                <View style={styles.heroMetaRow}>
+                  <Text style={styles.heroStoreMeta} numberOfLines={2}>
+                    {bestStore.chainName ? `${bestStore.chainName} • ` : ''}
+                    {bestStore.address}
+                  </Text>
+                  {bestStore.ratingsCount && bestStore.averageRating !== null && bestStore.averageRating !== undefined ? (
+                    <View style={styles.heroRatingPill}>
+                      <Ionicons name="star" size={12} color={colors.secondary} />
+                      <Text style={styles.heroRatingText}>
+                        {bestStore.averageRating.toFixed(1).replace('.', ',')} ({bestStore.ratingsCount})
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
 
                 <Text style={styles.heroCostLabel}>Custo efetivo estimado</Text>
                 <Text style={styles.heroCostValue}>
@@ -503,6 +518,9 @@ export function OptimizeListScreen({ route }: Props) {
                                     : ''
                                 } • `
                               : ''}
+                            {store.ratingsCount && store.averageRating !== null && store.averageRating !== undefined
+                              ? `★ ${store.averageRating.toFixed(1).replace('.', ',')} (${store.ratingsCount}) • `
+                              : ''}
                             {store.city}
                           </Text>
                         </View>
@@ -563,6 +581,9 @@ export function OptimizeListScreen({ route }: Props) {
                           </Text>
                           <Text style={styles.storeSub} numberOfLines={1}>
                             {distanceLabel ? `${distanceLabel} • ` : ''}
+                            {store.ratingsCount && store.averageRating !== null && store.averageRating !== undefined
+                              ? `★ ${store.averageRating.toFixed(1).replace('.', ',')} • `
+                              : ''}
                             {formatCoverageLabel(store)}
                           </Text>
                         </View>
@@ -586,9 +607,20 @@ export function OptimizeListScreen({ route }: Props) {
         visible={Boolean(selectedStore)}
         store={selectedStore}
         onClose={() => setSelectedStoreId(null)}
+        onOpenReviews={(storeId, storeName) => {
+          setSelectedStoreId(null);
+          setReviewTargetStore({ id: storeId, name: storeName });
+        }}
         onPriceRecorded={() => {
           void optimizeQuery.refetch();
         }}
+      />
+
+      <StoreReviewsModal
+        visible={Boolean(reviewTargetStore)}
+        storeId={reviewTargetStore?.id ?? null}
+        storeName={reviewTargetStore?.name}
+        onClose={() => setReviewTargetStore(null)}
       />
 
       <SplitPlanDetailModal
@@ -767,9 +799,30 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroStoreMeta: {
+    flex: 1,
     color: 'rgba(255, 255, 255, 0.85)',
     fontFamily: fonts.medium,
     fontSize: typography.caption,
+  },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  heroRatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  heroRatingText: {
+    color: colors.text,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.micro,
   },
   heroCostLabel: {
     color: 'rgba(255, 255, 255, 0.82)',

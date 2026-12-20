@@ -259,6 +259,9 @@ export function SplitPlanDetailModal({
                           {stop.storeName}
                         </Text>
                         <Text style={styles.stopAddress} numberOfLines={1}>
+                          {stop.ratingsCount && stop.averageRating !== null && stop.averageRating !== undefined
+                            ? `★ ${stop.averageRating.toFixed(1).replace('.', ',')} (${stop.ratingsCount}) • `
+                            : ''}
                           {stop.address}
                         </Text>
                       </View>

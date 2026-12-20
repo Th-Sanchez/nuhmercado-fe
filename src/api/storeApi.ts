@@ -12,6 +12,8 @@ export interface Store {
   longitude: number | null;
   distanceKm?: number | null;
   estimatedTravelMinutes?: number | null;
+  averageRating?: number | null;
+  ratingsCount?: number;
   active: boolean;
   createdAt: string;
   updatedAt: string;

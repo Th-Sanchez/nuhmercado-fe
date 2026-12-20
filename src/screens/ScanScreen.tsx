@@ -31,6 +31,7 @@ import {
 import { fetchStores } from '../api/storeApi';
 import { FlyerReviewView } from '../components/FlyerReviewView';
 import { ReceiptReviewView } from '../components/ReceiptReviewView';
+import { StoreReviewsModal } from '../components/StoreReviewsModal';
 import { colors, fonts, radius, shadows, spacing, typography } from '../theme/tokens';
 
 type ScanMode = 'receipt' | 'flyer';
@@ -50,6 +51,7 @@ export function ScanScreen() {
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [scannedFlyer, setScannedFlyer] = useState<FlyerDetail | null>(null);
   const [flyerSummary, setFlyerSummary] = useState<ConfirmFlyerResponse | null>(null);
+  const [reviewStore, setReviewStore] = useState<{ id: string; name: string } | null>(null);
   const [undone, setUndone] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -390,10 +392,43 @@ export function ScanScreen() {
           </View>
         ) : null}
 
+        {summary.receipt.storeId ? (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.reviewPromptCard}
+            onPress={() =>
+              setReviewStore({
+                id: summary.receipt.storeId as string,
+                name: summary.receipt.storeName ?? 'Mercado',
+              })
+            }
+          >
+            <View style={styles.reviewPromptIcon}>
+              <Ionicons name="star" size={20} color={colors.secondary} />
+            </View>
+            <View style={styles.checkedTextGroup}>
+              <Text style={styles.checkedName}>
+                Como foi comprar em {summary.receipt.storeName ?? 'neste mercado'} hoje?
+              </Text>
+              <Text style={styles.caption}>
+                Avalie limpeza, infraestrutura, qualidade e fila em segundos.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.secondaryDark} />
+          </Pressable>
+        ) : null}
+
         <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={resetFlow}>
           <Ionicons name="scan-outline" size={20} color={colors.surface} />
           <Text style={styles.primaryButtonText}>Escanear outra notinha</Text>
         </Pressable>
+
+        <StoreReviewsModal
+          visible={Boolean(reviewStore)}
+          storeId={reviewStore?.id ?? null}
+          storeName={reviewStore?.name}
+          onClose={() => setReviewStore(null)}
+        />
       </ScrollView>
     );
   }
@@ -652,6 +687,24 @@ const styles = StyleSheet.create({
   },
   storeChipTextActive: {
     color: colors.secondaryDark,
+  },
+  reviewPromptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondaryBorder,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+  },
+  reviewPromptIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cameraWrapper: {
     flex: 1,
